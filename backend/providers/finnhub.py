@@ -22,12 +22,16 @@ def fetch_logo(sym: str) -> str:
     return (r.json().get("logo") or "").strip()
 
 
-def fetch_quote(sym: str) -> dict:
-    """One fast Finnhub /quote call. Returns the standard quote shape, or raises."""
+def _quote_data(sym: str) -> dict:
     key = _key()
     r = requests.get(f"{_BASE}/quote", params={"symbol": sym, "token": key}, timeout=8)
     r.raise_for_status()
-    j = r.json()
+    return r.json()
+
+
+def fetch_quote(sym: str) -> dict:
+    """One fast Finnhub /quote call. Returns the standard quote shape, or raises."""
+    j = _quote_data(sym)
     price = j.get("c")
     # Finnhub returns c=0 for unknown/invalid symbols.
     if not price:
@@ -41,6 +45,13 @@ def fetch_quote(sym: str) -> dict:
         "prev_close": round(float(j.get("pc") or price), 2),
         "volume": 0,  # Finnhub /quote doesn't include volume; filled by fundamentals elsewhere
     }
+
+
+def fetch_alert_quote(sym: str) -> dict:
+    """Keep the native price precision and provider time for actionable alerts."""
+    quote = _quote_data(sym)
+    return {"price": quote.get("c"), "timestamp": quote.get("t"),
+            "previous_close": quote.get("pc")}
 
 
 def fetch_fundamentals(sym: str) -> dict:

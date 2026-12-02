@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { toPng } from 'html-to-image'
 import QRCode from 'qrcode'
 import {
@@ -177,10 +178,11 @@ function TickerRow({
       </div>
 
       {/* buy and sell targets */}
-      <div style={{ padding: '10px 14px' }}>
+      <div style={{ padding: '10px 14px', display: 'grid', justifyItems: 'start', gap: 4 }}>
         {editingTargets ? (
           <TargetEditor
             symbol={item.symbol}
+            alertAsset={item}
             buyTarget={item.buy_target}
             sellTarget={item.sell_target}
             onSave={async (targets) => { await updateListWatch(lid, item.symbol, targets); setEditingTargets(false) }}
@@ -197,6 +199,17 @@ function TickerRow({
               ? <TargetSummary buyTarget={item.buy_target} sellTarget={item.sell_target} price={live ? price(item.symbol) : null} compact />
               : <span style={{ fontFamily: FONT_MONO, fontSize: '12.5px' }}>Set buy / sell ✎</span>}
           </button>
+        )}
+        {!item.locked && !editingTargets && (
+          <Link
+            to={`/alerts?${new URLSearchParams({ new: '1', symbol: item.symbol, kind: item.kind })}`}
+            aria-label={`Add alert for ${item.symbol}`}
+            data-testid={`watchlist-add-alert-${lid}-${item.symbol}`}
+            style={{ minHeight: 24, display: 'inline-flex', alignItems: 'center', color: 'var(--accent)',
+              fontSize: '12px', fontWeight: 700, textUnderlineOffset: 3 }}
+          >
+            Add alert
+          </Link>
         )}
       </div>
 

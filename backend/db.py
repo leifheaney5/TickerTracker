@@ -61,7 +61,23 @@ def _ensure_columns(conn) -> None:
     if they are absent.  Idempotent: safe to call on a fresh or already-migrated
     table.  Uses ADD COLUMN IF NOT EXISTS on Postgres; falls back to PRAGMA
     inspection on SQLite (which lacks that syntax)."""
-    from sqlalchemy import text
+    from sqlalchemy import inspect, text
+    # Existing installs receive these additive settings when any process boots.
+    notification_columns = {
+        "settings": {"daily_digest": "BOOLEAN NOT NULL DEFAULT FALSE", "last_daily_digest_on": "DATE"},
+        "price_alert_targets": {"push": "BOOLEAN NOT NULL DEFAULT FALSE"},
+        "price_alert_preferences": {"movers_push": "BOOLEAN NOT NULL DEFAULT FALSE"},
+    }
+    inspector = inspect(conn)
+    tables = set(inspector.get_table_names())
+    for table, columns in notification_columns.items():
+        if table not in tables:
+            continue
+        existing_columns = {column["name"] for column in inspector.get_columns(table)}
+        for name, definition in columns.items():
+            if name not in existing_columns:
+                guard = "" if _is_sqlite else "IF NOT EXISTS "
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {guard}{name} {definition}"))
     if _is_sqlite:
         rows = conn.execute(text("PRAGMA table_info(watchlist_items)")).fetchall()
         existing = {r[1] for r in rows}  # column name is index 1

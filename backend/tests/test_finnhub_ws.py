@@ -1,9 +1,8 @@
-"""Unit tests for providers.finnhub_ws — pure parse_trade_message logic only.
+"""Parse trades and update subscriptions without opening a real WebSocket."""
+import json
+from types import SimpleNamespace
 
-These tests cover every branch without a real WebSocket connection or
-websocket-client installed. Import is deliberately narrow.
-"""
-import pytest
+from providers import finnhub_ws
 from providers.finnhub_ws import parse_trade_message
 
 
@@ -116,3 +115,35 @@ def test_non_dict_item_in_data_skipped():
     result = parse_trade_message(raw)
     assert len(result) == 1
     assert result[0]["symbol"] == "AAPL"
+
+
+def test_active_subscription_updates_send_only_symbol_deltas(monkeypatch):
+    sent = []
+    connections = []
+
+    class Socket:
+        def __init__(self, url, **callbacks):
+            connections.append(self)
+            self.callbacks = callbacks
+
+        def send(self, request):
+            sent.append(json.loads(request))
+
+        def run_forever(self, **_):
+            self.callbacks["on_open"](self)
+            client.update_symbols(["MSFT", "NBIS"])
+            client.update_symbols(["NBIS", "MSFT"])
+            self.callbacks["on_close"](self, 1000, None)
+
+    monkeypatch.setenv("FINNHUB_API_KEY", "example-finnhub-key")
+    monkeypatch.setattr(finnhub_ws, "websocket", SimpleNamespace(WebSocketApp=Socket))
+    client = finnhub_ws.FinnhubWSClient(["MSFT", "ORCL"], lambda *args: None)
+    client.connect()
+
+    assert len(connections) == 1
+    assert sent == [
+        {"type": "subscribe", "symbol": "MSFT"},
+        {"type": "subscribe", "symbol": "ORCL"},
+        {"type": "unsubscribe", "symbol": "ORCL"},
+        {"type": "subscribe", "symbol": "NBIS"},
+    ]

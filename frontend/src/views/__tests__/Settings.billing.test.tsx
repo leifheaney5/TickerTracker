@@ -50,4 +50,23 @@ describe('Settings billing card', () => {
     render(<Settings />)
     expect(screen.getByText(/Manage billing/i)).toBeInTheDocument()
   })
+
+  it('offers both digest switches with complimentary Pro access', () => {
+    setAuthed(true)
+    const billing = useStore.getState().billing!
+    const oldUpdate = useStore.getState().updateSettings
+    const updateSettings = vi.fn()
+    useStore.setState({ billing: { ...billing, status: 'complimentary' }, updateSettings })
+    try {
+      render(<Settings />)
+      expect(screen.getByText('Complimentary Pro access')).toBeInTheDocument()
+      expect(screen.queryByText('Manage billing')).toBeNull()
+      fireEvent.click(screen.getByRole('switch', { name: 'Daily market digest' }))
+      fireEvent.click(screen.getByRole('switch', { name: 'Weekly market digest' }))
+      expect(updateSettings).toHaveBeenNthCalledWith(1, { daily_digest: true })
+      expect(updateSettings).toHaveBeenNthCalledWith(2, { news_digest: true })
+    } finally {
+      useStore.setState({ updateSettings: oldUpdate })
+    }
+  })
 })

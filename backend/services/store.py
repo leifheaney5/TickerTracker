@@ -69,7 +69,8 @@ def get_settings():
         st = _get_or_create_settings(s, uid)
         return {"broker_connected": st.broker_connected, "broker_name": st.broker_name,
                 "live_updates": st.live_updates, "alert_notifs": st.alert_notifs,
-                "news_digest": st.news_digest, "hide_balances": st.hide_balances,
+                "news_digest": st.news_digest, "daily_digest": st.daily_digest,
+                "hide_balances": st.hide_balances,
                 "currency": st.currency}
 
 

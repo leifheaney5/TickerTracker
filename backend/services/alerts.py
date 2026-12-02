@@ -98,7 +98,7 @@ def due_alerts(session, now=None):
     return out
 
 
-def _evaluate(w, price):
+def _evaluate(w, price, managed_sides=()):
     """Return (level, direction, kind) if this item should fire for `price`,
     else None. Prefers an explicit armed alert, then evaluates the directional
     buy and sell targets."""
@@ -107,10 +107,10 @@ def _evaluate(w, price):
         if should_fire(price, w.alert_price, w.alert_dir):
             return (w.alert_price, w.alert_dir, "alert")
     # 2) buy target — reached at or below the configured value
-    if (w.buy_target or 0) > 0 and price <= w.buy_target:
+    if "buy" not in managed_sides and (w.buy_target or 0) > 0 and price <= w.buy_target:
         return (w.buy_target, "below", "buy_target")
     # 3) persisted legacy target is the sell target — reached at or above it
-    if (w.target or 0) > 0:
+    if "sell" not in managed_sides and (w.target or 0) > 0:
         if price >= w.target:
             return (w.target, "above", "sell_target")
     return None
@@ -322,7 +322,7 @@ def check_alerts(now=None, quote_fn=None, send_fn=None, crypto_price_fn=None,
     """
     now = now or dt.datetime.utcnow()
     today = now.date()
-    quote_fn = quote_fn or get_quotes
+    quote_fn = quote_fn or (lambda symbols: get_quotes(symbols, allow_mock=False))
     send_fn = send_fn or _send
     history_fn = get_history_fn or _get_history
     earnings_fn = get_earnings_fn or _get_earnings
@@ -336,21 +336,28 @@ def check_alerts(now=None, quote_fn=None, send_fn=None, crypto_price_fn=None,
             return 0
 
         # ── 1. Price / target alerts ─────────────────────────────────────────
+        managed = {}
+        for rule in s.query(models.PriceAlertTarget).filter(
+                models.PriceAlertTarget.user_id.in_({item.user_id for item in due})):
+            managed.setdefault((rule.user_id, rule.kind, rule.symbol), set()).add(rule.side)
         stock = [w for w in due if (w.kind or "stock") != "crypto"]
         crypto = [w for w in due if (w.kind or "stock") == "crypto"]
-        prices = {}
+        stock_prices = {}
+        crypto_prices = {}
         if stock:
-            quotes, _ = quote_fn(sorted({w.symbol for w in stock}))
-            prices.update({sym: q["price"] for sym, q in quotes.items()})
+            quotes, source = quote_fn(sorted({w.symbol for w in stock}))
+            if source != "mock":
+                stock_prices = {sym: q["price"] for sym, q in quotes.items()}
         if crypto:
             cp = crypto_price_fn(sorted({w.symbol for w in crypto}))
-            prices.update({cid: p["price"] for cid, p in cp.items()})
+            crypto_prices = {cid: p["price"] for cid, p in cp.items()}
 
         for w in due:
+            prices = crypto_prices if w.kind == "crypto" else stock_prices
             price = prices.get(w.symbol)
             if price is None:
                 continue
-            hit = _evaluate(w, price)
+            hit = _evaluate(w, price, managed.get((w.user_id, w.kind or "stock", w.symbol), ()))
             if not hit:
                 continue
             level, direction, kind = hit

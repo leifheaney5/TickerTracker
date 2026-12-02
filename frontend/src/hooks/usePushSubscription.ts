@@ -1,139 +1,104 @@
-// frontend/src/hooks/usePushSubscription.ts
-// Manages Web Push subscription lifecycle for the current browser/user.
-//
-// - Reads VAPID public key from the backend on mount.
-// - Converts base64url → Uint8Array for PushManager.subscribe().
-// - Guards against unsupported browsers and denied permission gracefully.
-// - All API calls go through the typed api client (never inline fetch).
-
-import { useState, useEffect, useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 
-type PermState = 'default' | 'granted' | 'denied' | 'unsupported'
+type PermState = NotificationPermission | 'unsupported'
 
-function base64UrlToUint8Array(base64: string): Uint8Array {
-  // Pad to a multiple of 4 chars and replace URL-safe chars.
-  const padded = base64.replace(/-/g, '+').replace(/_/g, '/')
-  const padLen = (4 - (padded.length % 4)) % 4
-  const b64 = padded + '='.repeat(padLen)
-  const raw = atob(b64)
-  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)))
+function publicKeyBytes(key: string): Uint8Array<ArrayBuffer> {
+  const base64 = key.replace(/-/g, '+').replace(/_/g, '/')
+  const raw = atob(base64 + '='.repeat((4 - base64.length % 4) % 4))
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0))
 }
 
-function arrayBufferToBase64Url(buf: ArrayBuffer): string {
-  const bytes = new Uint8Array(buf)
-  let binary = ''
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i])
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
+function browserSupportsPush() {
+  return typeof window !== 'undefined' && 'serviceWorker' in navigator &&
+    'PushManager' in window && 'Notification' in window
 }
 
-function isSupported(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    'serviceWorker' in navigator &&
-    'PushManager' in window &&
-    'Notification' in window
-  )
-}
-
-export interface PushSubscriptionHook {
-  isSupported: boolean
-  isSubscribed: boolean
-  permissionState: PermState
-  busy: boolean
-  toggle: () => void
-}
-
-export function usePushSubscription(): PushSubscriptionHook {
-  const supported = isSupported()
-  const [subscribed, setSubscribed] = useState(false)
-  const [permState, setPermState] = useState<PermState>(supported ? 'default' : 'unsupported')
+export function usePushSubscription(userId?: number) {
+  const isSupported = browserSupportsPush()
+  const [isSubscribed, setSubscribed] = useState(false)
+  const [permissionState, setPermission] = useState<PermState>(isSupported ? Notification.permission : 'unsupported')
   const [vapidKey, setVapidKey] = useState<string | null>(null)
+  const [isLoading, setLoading] = useState(isSupported)
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  // Load VAPID public key + current subscription state on mount.
   useEffect(() => {
-    if (!supported) return
-    api.getVapidPublicKey().then(({ data }) => {
-      if (data.key) setVapidKey(data.key)
-    }).catch(() => { /* VAPID key unavailable — push stays disabled */ })
+    if (!isSupported || !userId) return
+    let current = true
+    const refreshPermission = () => setPermission(Notification.permission)
+    window.addEventListener('focus', refreshPermission)
 
-    setPermState(Notification.permission as PermState)
+    void (async () => {
+      try {
+        const { data } = await api.getVapidPublicKey()
+        const registration = await navigator.serviceWorker.getRegistration()
+        const subscription = await registration?.pushManager.getSubscription()
+        const enrolled = subscription ? await api.getPushSubscriptionStatus(subscription.endpoint) : null
+        if (current) {
+          setVapidKey(data.key)
+          setSubscribed(Boolean(enrolled?.data.subscribed))
+          setError(null)
+        }
+      } catch {
+        if (current) setError('Could not check browser notifications. Reload Settings to try again.')
+      } finally {
+        if (current) setLoading(false)
+      }
+    })()
 
-    // Check if already subscribed
-    navigator.serviceWorker.ready.then((reg) => {
-      reg.pushManager.getSubscription().then((sub) => {
-        setSubscribed(!!sub)
-      }).catch(() => setSubscribed(false))
-    }).catch(() => { /* SW not ready yet */ })
-  }, [supported])
+    return () => {
+      current = false
+      window.removeEventListener('focus', refreshPermission)
+    }
+  }, [isSupported, userId])
 
-  const subscribe = useCallback(async () => {
-    if (!supported || !vapidKey) return
+  const toggle = async () => {
+    if (!isSupported || !userId || busy || (!isSubscribed && !vapidKey)) return
     setBusy(true)
+    setError(null)
     try {
-      const reg = await navigator.serviceWorker.ready
-      const permission = await Notification.requestPermission()
-      setPermState(permission as PermState)
-      if (permission !== 'granted') {
-        setBusy(false)
+      if (isSubscribed) {
+        const registration = await navigator.serviceWorker.getRegistration()
+        const subscription = await registration?.pushManager.getSubscription()
+        if (subscription) {
+          await api.pushUnsubscribe(subscription.endpoint)
+          await subscription.unsubscribe()
+        }
+        setSubscribed(false)
         return
       }
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: base64UrlToUint8Array(vapidKey).buffer as ArrayBuffer,
-      })
-      const json = sub.toJSON()
-      const endpoint = sub.endpoint
-      const p256dh = arrayBufferToBase64Url(
-        json.keys?.p256dh
-          ? base64UrlToUint8Array(json.keys.p256dh).buffer as ArrayBuffer
-          : new ArrayBuffer(0)
-      )
-      const auth = arrayBufferToBase64Url(
-        json.keys?.auth
-          ? base64UrlToUint8Array(json.keys.auth).buffer as ArrayBuffer
-          : new ArrayBuffer(0)
-      )
-      await api.pushSubscribe(endpoint, p256dh, auth)
-      setSubscribed(true)
-    } catch (err) {
-      console.warn('[push] subscribe failed:', err)
-    } finally {
-      setBusy(false)
-    }
-  }, [supported, vapidKey])
 
-  const unsubscribe = useCallback(async () => {
-    if (!supported) return
-    setBusy(true)
-    try {
-      const reg = await navigator.serviceWorker.ready
-      const sub = await reg.pushManager.getSubscription()
-      if (sub) {
-        await api.pushUnsubscribe(sub.endpoint)
-        await sub.unsubscribe()
+      // Request permission directly from the click, before asynchronous setup.
+      const permission = await Notification.requestPermission()
+      setPermission(permission)
+      if (permission !== 'granted' || !vapidKey) return
+
+      await navigator.serviceWorker.register('/sw.js')
+      const registration = await navigator.serviceWorker.ready
+      const key = publicKeyBytes(vapidKey)
+      let subscription = await registration.pushManager.getSubscription()
+      const existingKey = subscription?.options.applicationServerKey
+      if (subscription && existingKey) {
+        const bytes = new Uint8Array(existingKey)
+        if (bytes.length !== key.length || !bytes.every((byte, index) => byte === key[index])) {
+          await api.pushUnsubscribe(subscription.endpoint)
+          await subscription.unsubscribe()
+          subscription = null
+        }
       }
-      setSubscribed(false)
-    } catch (err) {
-      console.warn('[push] unsubscribe failed:', err)
+      subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+      const { keys } = subscription.toJSON()
+      if (!keys?.p256dh || !keys.auth) throw new Error('Incomplete browser subscription')
+      await api.pushSubscribe(subscription.endpoint, keys.p256dh, keys.auth)
+      setSubscribed(true)
+    } catch {
+      setError(isSubscribed ? 'Could not turn off browser notifications. Try again.' :
+        'Could not enable browser notifications. Check the browser’s push settings and try again.')
     } finally {
       setBusy(false)
     }
-  }, [supported])
-
-  const toggle = useCallback(() => {
-    if (subscribed) unsubscribe()
-    else subscribe()
-  }, [subscribed, subscribe, unsubscribe])
-
-  return {
-    isSupported: supported,
-    isSubscribed: subscribed,
-    permissionState: permState,
-    busy,
-    toggle,
   }
+
+  return { isSupported, isSubscribed, isConfigured: Boolean(vapidKey), isLoading, permissionState, busy, error, toggle }
 }

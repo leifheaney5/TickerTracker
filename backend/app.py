@@ -420,6 +420,7 @@ from services.screens import list_screens, save_screen, delete_screen
 from services import digest as _digest
 from services import watchlists as _wls
 from services import billing as _billing
+from services import price_alerts as _price_alerts
 
 
 @app.route("/api/watchlist", methods=["GET"])
@@ -607,6 +608,38 @@ def settings_get():
     return envelope(get_settings(), source="db")
 
 
+@app.route("/api/price-alerts/settings", methods=["GET", "PATCH"])
+def price_alert_settings():
+    uid = _require_user()
+    if uid is None:
+        return envelope({"error": "authentication required"}), 401
+    if request.method == "GET":
+        return envelope(_price_alerts.get_settings(uid), source="db")
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return envelope({"error": "Expected a JSON object."}), 400
+    try:
+        return envelope(_price_alerts.update_settings(uid, payload), source="db")
+    except _price_alerts.RuleError as error:
+        return envelope({"error": str(error)}), error.status
+
+
+@app.route("/api/price-alerts/targets", methods=["GET", "PUT"])
+def price_alert_targets():
+    uid = _require_user()
+    if uid is None:
+        return envelope({"error": "authentication required"}), 401
+    if request.method == "GET":
+        return envelope(_price_alerts.list_targets(uid), source="db")
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return envelope({"error": "Expected a JSON object."}), 400
+    try:
+        return envelope(_price_alerts.save_target(uid, payload), source="db")
+    except _price_alerts.RuleError as error:
+        return envelope({"error": str(error)}), error.status
+
+
 @app.route("/api/settings", methods=["PATCH"])
 def settings_patch():
     uid = _require_user()
@@ -617,10 +650,13 @@ def settings_patch():
     # broker_connected/broker_name are intentionally included while the brokerage
     # link is a self-scoped DEMO toggle; when a real broker OAuth flow exists,
     # move those two to server-only control.
-    allowed = {"live_updates", "alert_notifs", "news_digest", "hide_balances",
+    allowed = {"live_updates", "alert_notifs", "news_digest", "daily_digest", "hide_balances",
                "currency", "broker_connected", "broker_name"}
     fields = {k: v for k, v in b.items() if k in allowed}
-    if fields.get("news_digest") is True:
+    digest_flags = {name: fields[name] for name in ("news_digest", "daily_digest") if name in fields}
+    if any(type(enabled) is not bool for enabled in digest_flags.values()):
+        return envelope({"error": "Digest preferences must be true or false."}), 400
+    if any(digest_flags.values()):
         err = _billing.check_digest_enable(uid)
         if err:
             return jsonify(err), 402
@@ -819,15 +855,16 @@ def screens_delete(screen_id):
 
 # ─── One-click unsubscribe (unauthenticated; token is unguessable) ───────────
 
-@app.route("/api/unsubscribe/<token>")
-def unsubscribe_route(token):
-    ok = _digest.unsubscribe(token)
+@app.route("/api/unsubscribe/<token>", defaults={"cadence": "weekly"})
+@app.route("/api/unsubscribe/<token>/<any(daily):cadence>")
+def unsubscribe_route(token, cadence):
+    ok = _digest.unsubscribe(token, cadence)
     if ok:
         body = (
             "<!doctype html><html><head><meta charset=utf-8>"
             "<title>Unsubscribed</title></head><body style='font-family:sans-serif;padding:2rem'>"
             "<h2>You've been unsubscribed from Ticker Tracker emails.</h2>"
-            "<p>You won't receive weekly digest emails anymore. "
+            f"<p>Your {cadence} digest is turned off. "
             "You can re-enable them any time in your account settings.</p>"
             "</body></html>"
         )
@@ -917,12 +954,30 @@ def stripe_webhook():
 
 # ─── Web Push ────────────────────────────────────────────────────────────────
 # VAPID public key exposure + subscription upsert / removal.
-# Delivery is handled inside check_alerts via providers.webpush.
+# Price alerts dispatch through the backend worker and scheduled fallback.
 
 @app.route("/api/push/vapid-public-key", methods=["GET"])
 def push_vapid_key():
-    key = os.environ.get("VAPID_PUBLIC_KEY") or None
-    return jsonify({"key": key})
+    from providers.webpush import vapid_public_key
+
+    return jsonify({"key": vapid_public_key()})
+
+
+@app.route("/api/push/subscription-status", methods=["POST"])
+def push_subscription_status():
+    uid = _require_user()
+    if uid is None:
+        return envelope({"error": "authentication required"}), 401
+    from models import PushSubscription
+    from providers.webpush import valid_push_endpoint
+
+    body = request.get_json(silent=True)
+    endpoint = body.get("endpoint") if isinstance(body, dict) else None
+    if not valid_push_endpoint(endpoint):
+        return envelope({"subscribed": False}, source="db")
+    with _db.get_session() as session:
+        enrolled = session.query(PushSubscription.id).filter_by(user_id=uid, endpoint=endpoint).first()
+    return envelope({"subscribed": enrolled is not None}, source="db")
 
 
 @app.route("/api/push/subscribe", methods=["POST"])
@@ -930,25 +985,32 @@ def push_subscribe():
     uid = _require_user()
     if uid is None:
         return envelope({"error": "authentication required"}), 401
-    b = request.get_json(force=True) or {}
-    endpoint = (b.get("endpoint") or "").strip()
-    keys = b.get("keys") or {}
-    p256dh = (keys.get("p256dh") or "").strip()
-    auth_key = (keys.get("auth") or "").strip()
-    if not endpoint or not p256dh or not auth_key:
-        return envelope({"error": "endpoint, keys.p256dh, and keys.auth are required"}), 400
-    import db as _db_mod, models as _models
-    with _db_mod.get_session() as s:
-        existing = s.query(_models.PushSubscription).filter_by(endpoint=endpoint).first()
-        if existing:
-            existing.user_id = uid
-            existing.p256dh = p256dh
-            existing.auth = auth_key
-        else:
-            s.add(_models.PushSubscription(
-                user_id=uid, endpoint=endpoint, p256dh=p256dh, auth=auth_key,
-            ))
-        s.commit()
+    from sqlalchemy import and_, or_
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+    from models import PushSubscription
+    from providers.webpush import valid_push_endpoint, valid_push_keys
+
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not isinstance(body.get("keys"), dict):
+        return envelope({"error": "Invalid browser subscription."}), 400
+    endpoint = body.get("endpoint")
+    p256dh, auth_key = (body["keys"].get(key) for key in ("p256dh", "auth"))
+    if not valid_push_endpoint(endpoint) or not valid_push_keys(p256dh, auth_key):
+        return envelope({"error": "Invalid browser subscription."}), 400
+    with _db.get_session() as session:
+        insert = pg_insert if session.bind.dialect.name == "postgresql" else sqlite_insert
+        values = {"user_id": uid, "p256dh": p256dh, "auth": auth_key}
+        # A shared browser can switch accounts. Require possession of the
+        # current endpoint's keys before transferring an existing subscription.
+        upsert = insert(PushSubscription).values(endpoint=endpoint, **values).on_conflict_do_update(
+            index_elements=[PushSubscription.endpoint], set_=values,
+            where=or_(PushSubscription.user_id == uid,
+                      and_(PushSubscription.p256dh == p256dh, PushSubscription.auth == auth_key)),
+        )
+        if not session.execute(upsert).rowcount:
+            return envelope({"error": "Browser subscription could not be claimed."}), 409
+        session.commit()
     return envelope({"subscribed": True}, source="db")
 
 
@@ -957,16 +1019,17 @@ def push_unsubscribe():
     uid = _require_user()
     if uid is None:
         return envelope({"error": "authentication required"}), 401
-    b = request.get_json(force=True) or {}
-    endpoint = (b.get("endpoint") or "").strip()
-    if not endpoint:
+    body = request.get_json(silent=True)
+    endpoint = body.get("endpoint") if isinstance(body, dict) else None
+    if not isinstance(endpoint, str) or not endpoint.strip() or len(endpoint) > 4096:
         return envelope({"error": "endpoint is required"}), 400
-    import db as _db_mod, models as _models
-    with _db_mod.get_session() as s:
-        s.query(_models.PushSubscription).filter_by(
-            user_id=uid, endpoint=endpoint
+    from models import PushSubscription
+
+    with _db.get_session() as session:
+        session.query(PushSubscription).filter_by(
+            user_id=uid, endpoint=endpoint.strip(),
         ).delete()
-        s.commit()
+        session.commit()
     return envelope({"unsubscribed": True}, source="db")
 # ─── Per-page SEO meta injection ─────────────────────────────────────────────
 # Flask reads the built index.html and rewrites <title>, <meta>, OG/Twitter tags,

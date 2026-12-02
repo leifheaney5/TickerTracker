@@ -1,8 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useStore, isAuthed } from '../state/store'
 import { FONT_SANS } from '../theme/tokens'
 import { Toggle } from '../components/Toggle'
+import { WatchlistMoverControls } from '../components/PriceAlertControls'
+import { DigestSchedules, NotificationDelivery } from '../components/NotificationSettings'
 import { api } from '../api/client'
+import type { PriceAlertSettings } from '../api/types'
 import { usePushSubscription } from '../hooks/usePushSubscription'
 import { useTwoFactor } from '../hooks/useTwoFactor'
 import { usePasskey } from '../hooks/usePasskey'
@@ -24,10 +27,21 @@ export function Settings() {
   // Hooks must run unconditionally (Rules of Hooks). Call them BEFORE any early
   // return so the hook count stays stable across the unauth→auth transition —
   // otherwise React throws #310 ("rendered more hooks than previous render").
-  const { isSubscribed, isSupported, permissionState, toggle: togglePush, busy: pushBusy } =
-    usePushSubscription()
+  const push = usePushSubscription(currentUser?.id)
   const twoFactor = useTwoFactor()
   const passkey = usePasskey()
+  const [delivery, setDelivery] = useState<{ userId: number | undefined; settings: PriceAlertSettings | null }>()
+  const userId = currentUser?.id
+  const onDeliveryChange = useCallback((settings: PriceAlertSettings | null) => setDelivery({ userId, settings }), [userId])
+  const settingsReady = authed && Boolean(settings)
+
+  useEffect(() => {
+    if (!settingsReady) return
+    const anchor = window.location.hash?.slice(1)
+    if (anchor && ['notification-delivery', 'browser-notifications', 'watchlist-movers', 'plan-billing'].includes(anchor)) {
+      document.getElementById(anchor)?.scrollIntoView?.({ block: 'start' })
+    }
+  }, [settingsReady])
 
   // Anonymous users have no settings — prompt sign-in instead of a stuck spinner.
   if (!authed) {
@@ -53,7 +67,7 @@ export function Settings() {
         <span style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--tx)' }}>{title}</span>
         <span style={{ fontSize: '11.5px', color: 'var(--tx3)' }}>{sub}</span>
       </div>
-      <Toggle on={!!settings[key]} onClick={() => updateSettings({ [key]: !settings[key] } as Partial<typeof settings>)} />
+      <Toggle label={title} on={!!settings[key]} onClick={() => updateSettings({ [key]: !settings[key] } as Partial<typeof settings>)} />
     </div>
   )
 
@@ -113,7 +127,7 @@ export function Settings() {
         </div>
 
         {billing && (
-          <div style={{ ...card, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div id="plan-billing" style={{ ...card, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--tx)' }}>Plan &amp; Billing</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 11px', borderRadius: 20, background: billing.is_pro ? 'rgba(61,220,132,.12)' : 'var(--cardHi)', fontSize: '12px', fontWeight: 700, color: billing.is_pro ? 'var(--accent)' : 'var(--tx2)' }}>
@@ -125,7 +139,9 @@ export function Settings() {
               {usageRow('Active price alerts', billing.usage.alerts, billing.limits.alerts)}
               {usageRow('Saved screeners', billing.usage.screens, billing.limits.screens)}
             </div>
-            {billing.is_pro ? (
+            {billing.status === 'complimentary' ? (
+              <span style={{ fontSize: '12.5px', color: 'var(--tx2)' }}>Complimentary Pro access</span>
+            ) : billing.is_pro ? (
               <button onClick={openPortal} style={{ alignSelf: 'flex-start', height: 38, padding: '0 16px', borderRadius: 10, border: '1px solid var(--line2)', background: 'transparent', color: 'var(--tx2)', fontFamily: FONT_SANS, fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Manage billing</button>
             ) : (
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -163,45 +179,15 @@ export function Settings() {
         <div style={{ ...card, padding: '6px 22px 14px' }}>
           <div style={{ padding: '16px 0 2px' }}><span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--tx)' }}>Notifications &amp; data</span></div>
           {toggleRow('Live price updates', 'Continuously stream prices and sparklines', 'live_updates')}
-          {toggleRow('Price alert notifications', 'Pop a toast the moment a target is hit', 'alert_notifs')}
-          {(billing?.is_pro ?? true)
-            ? toggleRow('Weekly market digest', 'Email summary of your watchlist every Monday', 'news_digest')
-            : (
-              <div style={row}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                  <span style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--tx)' }}>Weekly market digest <span style={{ fontSize: '11px', color: 'var(--tx3)' }}>· Pro</span></span>
-                  <span style={{ fontSize: '11.5px', color: 'var(--tx3)' }}>Email summary of your watchlist every Monday</span>
-                </div>
-                <button onClick={() => openUpgrade('digest', 'The weekly market digest is a Pro feature.')} style={{ height: 32, padding: '0 13px', borderRadius: 9, border: 'none', background: 'var(--accent)', color: 'var(--accentInk)', fontFamily: FONT_SANS, fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}>Upgrade</button>
-              </div>
-            )}
-
-          {/* Web push notifications */}
-          <div style={row}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-              <span style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--tx)' }}>Browser push notifications</span>
-              <span style={{ fontSize: '11.5px', color: 'var(--tx3)' }}>
-                {!isSupported
-                  ? 'Not supported in this browser'
-                  : permissionState === 'denied'
-                    ? 'Permission denied — allow notifications in browser settings'
-                    : 'Get instant alerts in your browser when price targets are hit'}
-              </span>
-            </div>
-            {isSupported && permissionState !== 'denied' ? (
-              <div
-                data-testid="push-notif-toggle"
-                style={{ opacity: pushBusy ? 0.5 : 1, pointerEvents: pushBusy ? 'none' : 'auto' }}
-              >
-                <Toggle on={isSubscribed} onClick={togglePush} />
-              </div>
-            ) : (
-              <span style={{ fontSize: '11.5px', color: 'var(--tx3)', fontStyle: 'italic' }}>
-                {!isSupported ? 'Unavailable' : 'Blocked'}
-              </span>
-            )}
-          </div>
+          {toggleRow('Price alert notifications', 'Use default delivery for watchlist targets, volume spikes, and earnings alerts', 'alert_notifs')}
         </div>
+
+        <NotificationDelivery settings={delivery?.userId === userId ? delivery?.settings : undefined}
+          emailVerified={Boolean(currentUser?.email_verified)} push={push} />
+        <WatchlistMoverControls key={userId} pushSubscriptionActive={push.isSubscribed} onAvailabilityChange={onDeliveryChange} />
+        <DigestSchedules daily={Boolean(settings.daily_digest)} weekly={settings.news_digest} isPro={billing?.is_pro ?? true}
+          emailVerified={Boolean(currentUser?.email_verified)} onToggle={(key, next) => void updateSettings({ [key]: next })}
+          onUpgrade={() => openUpgrade('digest', 'Daily and weekly market digests are a Pro feature.')} />
 
         <div style={{ ...card, padding: '6px 22px 14px' }}>
           <div style={{ padding: '16px 0 2px' }}><span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--tx)' }}>Privacy &amp; display</span></div>

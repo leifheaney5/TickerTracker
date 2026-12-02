@@ -2,6 +2,8 @@
 import os
 import datetime as _dt
 
+from sqlalchemy import select
+
 import db
 import models
 
@@ -28,16 +30,23 @@ def _get_sub(s, user_id: int):
             .filter_by(user_id=user_id).first())
 
 
-def plan_for(user_id: int) -> str:
-    with db.get_session() as s:
-        sub = _get_sub(s, user_id)
-        if sub and (sub.status or "") in PRO_STATUSES:
-            return PLAN_PRO
-        return PLAN_FREE
+def _has_complimentary_pro(session, user_id: int) -> bool:
+    # Only an operator can assign users.plan. Stripe status is tracked separately.
+    return session.scalar(select(models.User.plan).where(models.User.id == user_id)) == PLAN_PRO
+
+
+def plan_for(user_id: int, *, session=None) -> str:
+    if session is None:
+        with db.get_session() as s:
+            return plan_for(user_id, session=s)
+    sub = _get_sub(session, user_id)
+    if (sub and sub.status in PRO_STATUSES) or _has_complimentary_pro(session, user_id):
+        return PLAN_PRO
+    return PLAN_FREE
 
 
 def is_pro(user_id: int) -> bool:
-    """Status-based Pro check. Intentionally independent of billing_enabled()."""
+    """Effective access from an active subscription or a complimentary grant."""
     return plan_for(user_id) == PLAN_PRO
 
 
@@ -54,14 +63,16 @@ def get_billing_state(user_id: int) -> dict:
     with db.get_session() as s:
         sub = _get_sub(s, user_id)
         status = (sub.status if sub else "") or ""
-        pro = status in PRO_STATUSES
-        plan = PLAN_PRO if pro else PLAN_FREE
-        cpe = sub.current_period_end if sub else None
-        cancel = bool(sub.cancel_at_period_end) if sub else False
+        complimentary = status not in PRO_STATUSES and _has_complimentary_pro(s, user_id)
+        if complimentary:
+            status = "complimentary"
+        plan = PLAN_PRO if status in PRO_STATUSES or complimentary else PLAN_FREE
+        cpe = sub.current_period_end if sub and not complimentary else None
+        cancel = bool(sub.cancel_at_period_end) if sub and not complimentary else False
     return {
         "plan": plan,
         "status": status,
-        "is_pro": pro,
+        "is_pro": plan == PLAN_PRO,
         "limits": LIMITS[plan],
         "usage": get_usage(user_id),
         "current_period_end": cpe.isoformat() if isinstance(cpe, _dt.datetime) else None,
@@ -76,7 +87,7 @@ _FEATURE_MESSAGES = {
               "Upgrade to Pro for up to {pro} alerts.",
     "screens": "You've reached the Free plan limit of {limit} saved screener. "
                "Upgrade to Pro for up to {pro} saved screeners.",
-    "digest": "The weekly market digest is a Pro feature. Upgrade to enable it.",
+    "digest": "Market digests are a Pro feature. Upgrade to enable them.",
 }
 
 

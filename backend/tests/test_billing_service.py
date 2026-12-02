@@ -61,6 +61,34 @@ def test_trialing_counts_as_pro_but_canceled_does_not():
     assert billing.is_pro(uid2) is False
 
 
+def test_complimentary_pro_is_independent_of_stripe_lifecycle(monkeypatch):
+    monkeypatch.setenv("BILLING_ENABLED", "true")
+    uid = _mk_user("comped@example.com")
+    peer = _mk_user("peer@example.com")
+    with db.get_session() as s:
+        s.get(models.User, uid).plan = billing.PLAN_PRO
+        s.get(models.User, peer).plan = "premium"  # legacy plan values don't confer a grant
+        s.commit()
+
+    assert billing.is_pro(uid)
+    assert not billing.is_pro(peer)
+    assert billing.check_digest_enable(uid) is None
+    state = billing.get_billing_state(uid)
+    assert state["status"] == "complimentary"
+    assert state["current_period_end"] is None
+    with db.get_session() as s:
+        assert s.query(models.BillingSubscription).count() == 0
+
+    _mk_sub(uid, status="active")
+    assert billing.get_billing_state(uid)["status"] == "active"
+    with db.get_session() as s:
+        s.query(models.BillingSubscription).filter_by(user_id=uid).one().status = "canceled"
+        s.commit()
+    assert billing.get_billing_state(uid)["status"] == "complimentary"
+    with db.get_session() as s:
+        assert s.query(models.BillingSubscription).filter_by(user_id=uid).one().status == "canceled"
+
+
 def test_usage_counts_watchlist_active_alerts_and_screens():
     uid = _mk_user("usage@example.com")
     with db.get_session() as s:
