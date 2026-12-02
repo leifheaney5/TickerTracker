@@ -90,6 +90,13 @@ async function mockAuthed(page: import('@playwright/test').Page) {
   await page.route('**/api/settings', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: envelope(MOCK_SETTINGS) })
   )
+  await page.route('**/api/price-alerts/settings', (route) => {
+    const settings = { movers_threshold: null, movers_email: false, movers_discord: true, movers_push: false }
+    const preferences = route.request().method() === 'PATCH' ? route.request().postDataJSON() : settings
+    return route.fulfill({ status: 200, contentType: 'application/json', body: envelope({
+      ...preferences, discord_available: true, email_available: false, push_available: false,
+    }) })
+  })
   await page.route('**/api/holdings', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: envelope([]) })
   )
@@ -164,6 +171,38 @@ test.describe('Settings view — authenticated', () => {
     await expect(page.getByText('Notifications & data')).toBeVisible()
     await expect(page.getByText('Live price updates')).toBeVisible()
     await expect(page.getByText('Price alert notifications')).toBeVisible()
+    const delivery = page.getByRole('region', { name: 'Alert delivery' })
+    await expect(delivery.getByText('Discord', { exact: true })).toBeVisible()
+    await expect(delivery.getByText('Connected', { exact: true })).toBeVisible()
+    await expect(delivery.getByText('Browser', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Email digests' }).getByText('Daily market digest')).toBeVisible()
+  })
+
+  test('drags the watchlist threshold, adjusts it by keyboard, and saves the Discord alert', async ({ page }) => {
+    await page.goto('/settings')
+    const slider = page.getByRole('slider', { name: 'Move threshold' })
+    await slider.press('Home')
+    await slider.scrollIntoViewIfNeeded()
+    const track = await slider.boundingBox()
+    if (!track) throw new Error('The mover threshold track is not visible')
+    const trackCenter = track.y + track.height / 2
+    await page.mouse.move(track.x + 8, trackCenter)
+    await page.mouse.down()
+    await page.mouse.move(track.x + track.width / 2, trackCenter, { steps: 6 })
+    await page.mouse.up()
+    expect(Number(await slider.inputValue())).toBeGreaterThan(5)
+
+    await slider.press('Home')
+    await slider.press('ArrowRight')
+    await expect(slider).toHaveValue('1')
+    await expect(page.getByTestId('mover-alert-value')).toHaveText('1%')
+    await expect(page.getByTestId('mover-alert-discord')).toBeChecked()
+    await expect(page.getByTestId('mover-alert-email')).toBeDisabled()
+    const request = page.waitForRequest((entry) => entry.url().endsWith('/api/price-alerts/settings') && entry.method() === 'PATCH')
+    await page.getByTestId('mover-alert-save').click()
+    expect((await request).postDataJSON()).toEqual({ movers_threshold: 1, movers_email: false, movers_discord: true, movers_push: false })
+    await expect(page.getByText('Watchlist mover alerts saved.')).toBeVisible()
+    await expect(page.getByTestId('mover-alert-saved-summary')).toHaveText('Saved ±1% · All watchlists · Discord')
   })
 
   test('privacy section renders hide balances toggle', async ({ page }) => {

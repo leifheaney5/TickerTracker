@@ -47,7 +47,10 @@ export function Header() {
     <header style={{ minHeight: 64, flex: '0 0 auto', display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 16, padding: '0 22px', borderBottom: '1px solid var(--line)', background: 'var(--panel)', zIndex: 30 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
         <img src="/favicon.svg" alt="Ticker Tracker" width={44} height={44} style={{ borderRadius: 11, flex: '0 0 auto' }} />
-        <nav style={{ display: 'flex', gap: 3, padding: 3, borderRadius: 10, background: 'var(--card)', border: '1px solid var(--line)', overflowX: 'auto' }}>{NAV.map((item) => <button key={item.view} onClick={() => setView(item.view)} style={navStyle(view === item.view)}>{item.label}</button>)}</nav>
+        <nav style={{ display: 'flex', gap: 3, padding: 3, borderRadius: 10, background: 'var(--card)', border: '1px solid var(--line)', overflowX: 'auto' }}>
+          {NAV.map((item) => <button key={item.view} onClick={() => setView(item.view)} style={navStyle(view === item.view)}>{item.label}</button>)}
+          {authed && <button data-testid="desktop-nav-alerts" onClick={() => setView('alerts')} style={navStyle(view === 'alerts')}>Alerts</button>}
+        </nav>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 9, whiteSpace: 'nowrap' }}><span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--up)', boxShadow: '0 0 9px var(--up)' }} /><span style={{ fontWeight: 800, fontSize: 17 }}><span style={{ color: 'var(--up)' }}>Ticker</span> <span style={{ color: 'var(--down)' }}>Tracker</span></span></div>
       <div style={{ justifySelf: 'end', display: 'flex', alignItems: 'center', gap: 10 }}>

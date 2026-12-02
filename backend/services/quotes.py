@@ -14,38 +14,46 @@ from providers import finnhub
 logger = logging.getLogger(__name__)
 
 
-def _fetch_one(sym):
+def _fetch_one(sym, allow_mock=True):
     """Return (quote_dict, source) for one symbol: Finnhub first (fast, no 429),
     then Yahoo, then deterministic mock. Cached per symbol for 60s."""
     def producer():
         # Finnhub primary — one fast call, reliable. Falls through to Yahoo.
         try:
             return finnhub.fetch_quote(sym), "finnhub"
-        except Exception as e:
-            logger.info("finnhub quote miss for %s (%s); trying yahoo", sym, e)
+        except Exception as exc:
+            # A provider exception can include a request URL with credentials.
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            reason = f"HTTP {status}" if isinstance(status, int) else type(exc).__name__
+            logger.info("Finnhub quote miss for %s (%s); trying Yahoo", sym, reason)
             return yahoo_quote(sym), "yahoo"
     try:
-        (val, source), _ = cache.cached(f"quote:{sym}", 60, producer)
-        return sym, val, source
-    except Exception as e:
-        logger.warning("quote fallback to mock for %s: %s", sym, e)
-        return sym, mock_quote(sym), "mock"
+        (val, source), stale = cache.cached(f"quote:{sym}", 60, producer)
+        return sym, val, source, stale
+    except Exception as exc:
+        if not allow_mock:
+            logger.warning("No provider quote available for price alerts for %s", sym)
+            return sym, None, None, False
+        logger.warning("quote fallback to mock for %s (%s)", sym, type(exc).__name__)
+        return sym, mock_quote(sym), "mock", False
 
 
-def get_quotes(syms):
+def get_quotes(syms, *, allow_mock=True):
     """Fetch all symbols CONCURRENTLY. Returns (quotes_dict, overall_source).
     overall_source is 'mock' only if EVERY symbol fell back to mock (so the UI
-    can flag stale/unavailable data); otherwise the best real source seen."""
+    can flag stale/unavailable data). With allow_mock=False, omit unavailable
+    symbols and return 'unavailable' if no providers returned real data."""
     out = {}
     sources = set()
     if not syms:
         return out, "finnhub"
     with ThreadPoolExecutor(max_workers=min(10, len(syms))) as ex:
-        for sym, val, source in ex.map(_fetch_one, syms):
-            out[sym] = val
-            sources.add(source)
+        for sym, val, source, stale in ex.map(lambda symbol: _fetch_one(symbol, allow_mock), syms):
+            if val is not None:
+                out[sym] = {**val, "quote_source": source, "quote_stale": stale}
+                sources.add(source)
     real = [s for s in sources if s != "mock"]
-    overall = real[0] if real else "mock"
+    overall = real[0] if real else "mock" if allow_mock else "unavailable"
     return out, overall
 
 

@@ -53,15 +53,26 @@ def search_coins(query: str) -> list:
              "name": c.get("name", "")} for c in coins]
 
 
-def fetch_prices(ids) -> dict:
+def _price_rows(ids) -> list:
     ids = [i for i in ids if i]
     if not ids:
-        return {}
+        return []
     r = requests.get(f"{_BASE}/coins/markets",
                      params={"vs_currency": "usd", "ids": ",".join(ids),
                              "per_page": len(ids), "page": 1},
                      timeout=10)
     r.raise_for_status()
+    return r.json()
+
+
+def fetch_prices(ids) -> dict:
     return {x["id"]: {"price": x.get("current_price") or 0,
                       "change_pct": round(x.get("price_change_percentage_24h") or 0, 2)}
-            for x in r.json()}
+            for x in _price_rows(ids)}
+
+
+def fetch_alert_quotes(ids) -> dict:
+    return {coin["id"]: {"price": coin.get("current_price"),
+                         "timestamp": coin.get("last_updated"),
+                         "change_pct": coin.get("price_change_percentage_24h")}
+            for coin in _price_rows(ids)}

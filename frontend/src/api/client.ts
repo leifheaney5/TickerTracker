@@ -8,6 +8,7 @@ import type {
   SharedWatchlistResponse, EarningsRow, SavedScreen, WatchlistSentiment,
   WatchlistWithItems, WatchlistItemFull, BillingState,
   Transaction, PortfolioPnl, DividendsResponse, BenchmarkResponse, BenchmarkIndex, BenchmarkTf,
+  PriceAlertSettings, TargetPriceAlert, TargetPriceAlertUpdate,
 } from './types'
 
 export interface Result<T> {
@@ -134,6 +135,12 @@ export const api = {
 
   getSettings: () => get<Settings>('/api/settings'),
   updateSettings: (b: Partial<Settings>) => send<Settings>('/api/settings', 'PATCH', b),
+  getPriceAlertSettings: () => get<PriceAlertSettings>('/api/price-alerts/settings'),
+  updatePriceAlertSettings: (settings: Pick<PriceAlertSettings, 'movers_threshold' | 'movers_email' | 'movers_discord' | 'movers_push'>) =>
+    send<PriceAlertSettings>('/api/price-alerts/settings', 'PATCH', settings),
+  getTargetPriceAlerts: () => get<TargetPriceAlert[]>('/api/price-alerts/targets'),
+  putTargetPriceAlert: (alert: TargetPriceAlertUpdate) =>
+    send<TargetPriceAlert | null>('/api/price-alerts/targets', 'PUT', alert),
 
   getHoldings: () => get<Holding[]>('/api/holdings'),
   setHolding: (b: { symbol: string; shares: number; avg_cost: number }) =>
@@ -185,6 +192,8 @@ export const api = {
 
   // Web Push
   getVapidPublicKey: () => get<{ key: string | null }>('/api/push/vapid-public-key'),
+  getPushSubscriptionStatus: (endpoint: string) =>
+    send<{ subscribed: boolean }>('/api/push/subscription-status', 'POST', { endpoint }),
   pushSubscribe: (endpoint: string, p256dh: string, auth: string) =>
     send<{ subscribed: boolean }>('/api/push/subscribe', 'POST', {
       endpoint,
