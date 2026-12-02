@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useStore } from '../state/store'
+import { Link } from 'react-router-dom'
+import { isAuthed, useStore } from '../state/store'
 import { FONT_SANS, FONT_MONO } from '../theme/tokens'
 import { UNIVERSE } from '../data/universe'
 import { Logo } from './Logo'
@@ -19,6 +20,7 @@ export function StockHeader() {
   const hasQuote = useStore((s) => s.hasQuote)
   const flash = useStore((s) => s.flash)
   const watchlist = useStore((s) => s.watchlist)
+  const authed = useStore(isAuthed)
   const fundamentals = useStore((s) => s.fundamentals)
   const addWatch = useStore((s) => s.addWatch)
   const removeWatch = useStore((s) => s.removeWatch)
@@ -128,6 +130,18 @@ export function StockHeader() {
               {asOf(quotesFetchedAt)}
             </span>
           )}
+          {authed && wl && (
+            <Link
+              to={`/alerts?${new URLSearchParams({ new: '1', symbol: wl.symbol, kind: wl.kind })}`}
+              aria-label={`Add alert for ${wl.symbol}`}
+              data-testid="stock-header-add-alert"
+              style={{ alignSelf: 'center', display: 'inline-flex', alignItems: 'center', minHeight: 32,
+                padding: '0 11px', borderRadius: 8, border: '1px solid var(--line2)', color: 'var(--accent)',
+                background: 'var(--card)', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
+            >
+              Add alert
+            </Link>
+          )}
         </div>
       </div>
 
@@ -135,7 +149,7 @@ export function StockHeader() {
       <PulseDial symbol={selected} size={78} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 9, alignItems: 'flex-end' }}>
         {tracked && editing ? (
-          <TargetEditor buyTarget={buyTarget} sellTarget={sellTarget} onSave={saveTargets} onCancel={() => setEditing(false)} symbol={selected} />
+          <TargetEditor key={selected} buyTarget={buyTarget} sellTarget={sellTarget} onSave={saveTargets} onCancel={() => setEditing(false)} symbol={selected} alertAsset={wl} />
         ) : tracked ? (
           <button
             aria-label="Edit buy and sell targets"

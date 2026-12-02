@@ -137,7 +137,7 @@ def test_price_hit_email_only_for_pro_users():
         s.commit()
     sent = []
     n = al.check_alerts(
-        quote_fn=lambda syms: ({s: {"price": 200.0} for s in syms}, "mock"),
+        quote_fn=lambda syms: ({s: {"price": 200.0} for s in syms}, "finnhub"),
         send_fn=lambda to, subj, html: sent.append(to) or True,
     )
     assert n == 1 and sent == ["pro_al@example.com"]

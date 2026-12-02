@@ -9,12 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added a saved-alert list with per-channel delivery outcomes, ticker shortcuts, and a notification settings overview.
+- Added independent daily and weekly digest preferences, a draggable watchlist mover threshold, and browser delivery for target and mover alerts.
+- Added account-specific complimentary Pro access alongside paid plans.
+
+- One-shot buy and sell price notifications and configurable watchlist mover alerts via email and an account-scoped Discord webhook, with a live price worker and scheduled fallback.
 - Independent buy and sell targets with directional reached states, target-distance sorting, and explicit editing across saved and shared watchlists.
 - One ticker finder for browsing, tracking, list additions, and stock comparisons.
 - Publisher marks and a diversified article mix for company and market news.
 
 ### Changed
 
+- Grouped digest schedules and added watchlist mover slider shortcuts with a saved-rule summary.
+- Price quote fallback logs report provider errors without credential-bearing request URLs.
 - Made Compare, measured Pulse trends, Contact us, the Ticker Tracker mark, and watchlist movers easier to find.
 - Standardized the app on dark mode and added the official Google identity mark to sign-in.
 - Reduced cold-load request duplication with correct initial-route selection, frontend request coalescing, deferred sparkline loading, backend cache single-flight, and parallel Pulse inputs.

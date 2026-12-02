@@ -8,11 +8,15 @@ _TF_PERIOD = {"1D": ("1d", "5m"), "5D": ("5d", "15m"), "1W": ("7d", "1d"),
               "5Y": ("5y", "1mo"), "YTD": ("ytd", "1d"), "MAX": ("max", "1mo")}
 
 
-def fetch_quote(sym: str) -> dict:
-    t = Ticker(sym)
-    price_data = t.price.get(sym)
+def _quote_data(sym: str, **options) -> dict:
+    price_data = Ticker(sym, **options).price.get(sym)
     if not isinstance(price_data, dict):
         raise RuntimeError(f"no price data for {sym}")
+    return price_data
+
+
+def fetch_quote(sym: str) -> dict:
+    price_data = _quote_data(sym)
     price = price_data.get("regularMarketPrice")
     if price is None:
         raise RuntimeError(f"no regularMarketPrice for {sym}")
@@ -25,6 +29,14 @@ def fetch_quote(sym: str) -> dict:
         "prev_close": round(float(price_data.get("regularMarketPreviousClose", price) or price), 2),
         "volume": int(price_data.get("regularMarketVolume", 0) or 0),
     }
+
+
+def fetch_alert_quote(sym: str) -> dict:
+    """Preserve Yahoo's regular-market observation time and preceding close."""
+    quote = _quote_data(sym, timeout=5, retry=1)
+    return {"price": quote.get("regularMarketPrice"),
+            "timestamp": quote.get("regularMarketTime"),
+            "previous_close": quote.get("regularMarketPreviousClose")}
 
 
 def fetch_history(sym: str, tf: str) -> list:

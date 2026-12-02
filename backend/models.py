@@ -1,5 +1,5 @@
 from sqlalchemy import (Column, Integer, String, Float, Boolean, DateTime, Date,
-                        ForeignKey, func, UniqueConstraint, Index, Text)
+                        ForeignKey, false, func, UniqueConstraint, Index, Text)
 from db import Base
 from flask_login import UserMixin
 from auth.crypto import EncryptedString
@@ -105,6 +105,80 @@ class AlertLog(Base):
     alert_kind = Column(String, nullable=True, default="price")
 
 
+class PriceAlertTarget(Base):
+    __tablename__ = "price_alert_targets"
+    __table_args__ = (
+        UniqueConstraint("user_id", "kind", "symbol", "side", name="uq_price_alert_target"),
+        Index("ix_price_alert_targets_symbol", "kind", "symbol"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    kind = Column(String(6), nullable=False)
+    symbol = Column(String(64), nullable=False)
+    side = Column(String(4), nullable=False)
+    # A disabled rule suppresses the legacy automatic email for the same target.
+    threshold = Column(Float)
+    email = Column(Boolean, nullable=False)
+    discord = Column(Boolean, nullable=False)
+    push = Column(Boolean, nullable=False, default=False, server_default=false())
+    arm_id = Column(String(32), nullable=False)
+    armed_at = Column(DateTime, nullable=False)
+    triggered_at = Column(DateTime)
+
+
+class PriceAlertPreference(Base):
+    __tablename__ = "price_alert_preferences"
+
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    movers_threshold = Column(Float)
+    movers_email = Column(Boolean, nullable=False)
+    movers_discord = Column(Boolean, nullable=False)
+    movers_push = Column(Boolean, nullable=False, default=False, server_default=false())
+    enabled_at = Column(DateTime, nullable=False)
+
+
+class PriceAlertEvent(Base):
+    __tablename__ = "price_alert_events"
+    __table_args__ = (
+        UniqueConstraint("event_key", name="uq_price_alert_event_key"),
+        Index("ix_price_alert_event_mover", "user_id", "kind", "symbol", "rule_type",
+              "direction", "observed_at"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    event_key = Column(String(160), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    target_id = Column(Integer, ForeignKey("price_alert_targets.id"))
+    kind = Column(String(6), nullable=False)
+    symbol = Column(String(64), nullable=False)
+    rule_type = Column(String(5), nullable=False)
+    direction = Column(String(4), nullable=False)
+    price = Column(Float, nullable=False)
+    threshold = Column(Float, nullable=False)
+    previous_close = Column(Float)
+    change_pct = Column(Float)
+    observed_at = Column(DateTime, nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+class PriceAlertDelivery(Base):
+    __tablename__ = "price_alert_deliveries"
+    __table_args__ = (
+        UniqueConstraint("event_id", "channel", name="uq_price_alert_delivery_channel"),
+        Index("ix_price_alert_delivery_due", "status", "available_at"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    event_id = Column(Integer, ForeignKey("price_alert_events.id"), nullable=False)
+    channel = Column(String(7), nullable=False)
+    status = Column(String(12), nullable=False, default="pending")
+    available_at = Column(DateTime, nullable=False)
+    attempts = Column(Integer, nullable=False, default=0)
+    lease_until = Column(DateTime)
+    provider_id = Column(String(100))
+
+
 class Settings(Base):
     __tablename__ = "settings"
     user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
@@ -113,6 +187,8 @@ class Settings(Base):
     live_updates = Column(Boolean, default=True)
     alert_notifs = Column(Boolean, default=True)
     news_digest = Column(Boolean, default=False)
+    daily_digest = Column(Boolean, nullable=False, default=False, server_default=false())
+    last_daily_digest_on = Column(Date)
     hide_balances = Column(Boolean, default=False)
     currency = Column(String, default="USD")
     share_token = Column(String, nullable=True, index=True)

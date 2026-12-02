@@ -461,8 +461,8 @@ export const useStore = create<StoreState>((set, get) => ({
 
   loadCrypto: () => coalesce(`crypto:${get().cryptoLimit}:${get().cryptoWatchIds().join(',')}`, async () => {
     try {
-      const { data } = await api.crypto(get().cryptoLimit, get().cryptoWatchIds())
-      set({ crypto: data })
+      const { data, source, fetchedAt, stale } = await api.crypto(get().cryptoLimit, get().cryptoWatchIds())
+      set({ crypto: { ...data, quoteMeta: { source, fetchedAt, stale } } })
     } catch { /* leave null */ }
   }),
 

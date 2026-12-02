@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { FONT_MONO, FONT_SANS } from '../theme/tokens'
 import { money } from '../lib/format'
 import { targetDistancePct, targetReached, type TargetSide } from '../lib/targets'
+import { TargetAlertControls } from './PriceAlertControls'
+import type { WatchlistItem } from '../api/types'
 
 export interface TargetValues {
   buy_target: number
@@ -14,6 +16,7 @@ interface Props {
   onSave: (targets: TargetValues) => void | boolean | Promise<void | boolean>
   onCancel: () => void
   symbol?: string
+  alertAsset?: Pick<WatchlistItem, 'symbol' | 'kind' | 'coin_name'>
 }
 
 function parseTarget(value: string): number | null {
@@ -22,11 +25,12 @@ function parseTarget(value: string): number | null {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
 }
 
-export function TargetEditor({ buyTarget, sellTarget, onSave, onCancel, symbol }: Props) {
+export function TargetEditor({ buyTarget, sellTarget, onSave, onCancel, symbol, alertAsset }: Props) {
   const [buy, setBuy] = useState(buyTarget > 0 ? String(buyTarget) : '')
   const [sell, setSell] = useState(sellTarget > 0 ? String(sellTarget) : '')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [editingAlerts, setEditingAlerts] = useState(false)
 
   const save = async () => {
     const buyValue = parseTarget(buy)
@@ -63,7 +67,10 @@ export function TargetEditor({ buyTarget, sellTarget, onSave, onCancel, symbol }
     <div
       onKeyDown={(event) => {
         if (event.key === 'Escape') onCancel()
-        if (event.key === 'Enter') { event.preventDefault(); void save() }
+        if (event.key === 'Enter' && event.target instanceof HTMLInputElement && !event.target.closest('form')) {
+          event.preventDefault()
+          void save()
+        }
       }}
       style={{ display: 'flex', flexDirection: 'column', gap: 9, padding: 11, borderRadius: 11, background: 'var(--card)', border: '1px solid var(--accent)', minWidth: 250 }}
     >
@@ -94,6 +101,21 @@ export function TargetEditor({ buyTarget, sellTarget, onSave, onCancel, symbol }
         <button type="button" aria-label="Cancel target editing" onClick={onCancel} disabled={saving} style={{ height: 30, padding: '0 11px', borderRadius: 7, border: '1px solid var(--line2)', background: 'transparent', color: 'var(--tx2)', fontFamily: FONT_SANS, cursor: 'pointer' }}>Cancel</button>
         <button type="button" aria-label="Save targets" onClick={save} disabled={saving} style={{ height: 30, padding: '0 11px', borderRadius: 7, border: 'none', background: 'var(--accent)', color: 'var(--accentInk)', fontWeight: 700, fontFamily: FONT_SANS, cursor: 'pointer' }}>{saving ? 'Saving…' : 'Save'}</button>
       </div>
+      {alertAsset && (
+        <div style={{ display: 'grid', gap: 8, paddingTop: 8, borderTop: '1px solid var(--line)' }}>
+          <button type="button" data-testid="target-editor-alerts" aria-expanded={editingAlerts}
+            style={{ justifySelf: 'start', padding: 0, border: 0, background: 'transparent', color: 'var(--accent)', fontFamily: FONT_SANS, fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+            onClick={() => setEditingAlerts((open) => !open)}>
+            Target notifications
+          </button>
+          {editingAlerts && (
+            <>
+              <span style={{ color: 'var(--tx2)', fontSize: '11px' }}>Save the alert price and channels below to turn on delivery.</span>
+              <TargetAlertControls assets={[{ ...alertAsset, buy_target: parseTarget(buy) ?? buyTarget, sell_target: parseTarget(sell) ?? sellTarget }]} />
+            </>
+          )}
+        </div>
+      )}
     </div>
   )
 }

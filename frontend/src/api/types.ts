@@ -13,6 +13,8 @@ export interface Quote {
   day_low: number
   prev_close: number
   volume: number
+  quote_source?: string
+  quote_stale?: boolean
   // Populated client-side in pollQuotes with the batch fetchedAt timestamp so
   // KeyStats can show per-symbol staleness even if global quotesFetchedAt drifts.
   // All symbols in one poll batch share the same value (same fetch round-trip).
@@ -62,6 +64,7 @@ export interface CryptoResponse {
   coins: Coin[]
   total_market_cap: number
   btc_dominance: number
+  quoteMeta?: { source: string; fetchedAt: string; stale: boolean }
 }
 
 export interface CryptoSearchResult {
@@ -162,6 +165,7 @@ export interface Settings {
   live_updates: boolean
   alert_notifs: boolean
   news_digest: boolean
+  daily_digest?: boolean
   hide_balances: boolean
   currency: string
 }
@@ -175,6 +179,47 @@ export interface Holding {
 export type Timeframe = '1D' | '5D' | '1W' | '1M' | '3M' | '1Y' | '5Y' | 'YTD' | 'MAX'
 
 export interface AuthUser { id: number; email: string; name: string; email_verified: boolean; plan: 'free' | 'premium' }
+
+export interface PriceAlertSettings {
+  movers_threshold: number | null
+  movers_email: boolean
+  movers_discord: boolean
+  movers_push?: boolean
+  email_available: boolean
+  email_delivery_ready?: boolean
+  discord_available: boolean
+  push_available?: boolean
+  last_mover?: (AlertTriggerReceipt & {
+    kind: WatchlistItem['kind']
+    symbol: string
+    change_pct: number
+  }) | null
+}
+
+export type NotificationChannel = 'email' | 'discord' | 'push'
+export type AlertDeliveryState = 'pending' | 'sending' | 'sent' | 'failed' | 'unknown' | 'expired' | 'cancelled'
+export interface AlertTriggerReceipt {
+  price: number
+  observed_at: string
+  deliveries: Partial<Record<NotificationChannel, AlertDeliveryState>>
+}
+
+export interface TargetPriceAlert {
+  kind: 'stock' | 'crypto'
+  symbol: string
+  side: 'buy' | 'sell'
+  threshold: number
+  email: boolean
+  discord: boolean
+  push?: boolean
+  triggered_at: string | null
+  last_trigger?: AlertTriggerReceipt | null
+}
+
+export type TargetPriceAlertUpdate = Omit<TargetPriceAlert, 'triggered_at' | 'last_trigger' | 'threshold'> & {
+  threshold: number | null
+  rearm?: boolean
+}
 
 export interface WatchlistItemFull extends WatchlistItem {
   watchlist_id: number

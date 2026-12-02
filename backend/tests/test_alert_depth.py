@@ -268,11 +268,19 @@ def _push_client(email: str):
 
 def test_push_subscribe_upsert():
     """POST /api/push/subscribe upserts a PushSubscription for an authed user."""
+    import base64
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
     email = "pushuser@example.com"
     client = _push_client(email)
+    public = ec.derive_private_key(1, ec.SECP256R1()).public_key().public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint,
+    )
     payload = {
         "endpoint": "https://fcm.googleapis.com/fcm/send/abc123",
-        "keys": {"p256dh": "BAAAAAAA", "auth": "secretXX"},
+        "keys": {"p256dh": base64.urlsafe_b64encode(public).decode().rstrip("="),
+                 "auth": base64.urlsafe_b64encode(b"test-auth-key-16").decode().rstrip("=")},
     }
     resp = client.post("/api/push/subscribe",
                        json=payload,
