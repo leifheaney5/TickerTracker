@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { MARKET_EXCHANGES, type MarketExchange, type MarketOverviewResponse, type MarketStock } from '../api/types'
-import { heatColor } from '../charts/Treemap'
+import { MARKET_EXCHANGES, type MarketExchange, type MarketOverviewResponse } from '../api/types'
+import { FinvizMarketMap } from '../components/FinvizMarketMap'
 import { FullMarketMap } from '../components/FullMarketMap'
 import { MarketStockDirectory } from '../components/MarketStockDirectory'
 import { useMarketMap, useMarketOverview, useMarketPageExtras, useMarketSample } from '../hooks/useMarketOverview'
@@ -165,43 +165,6 @@ function Headlines({ headlines, headlinesLoading, headlinesError }: Pick<PageExt
   )
 }
 
-function SampleHeatmap({ rows, sector, onSectorChange, loading }: {
-  rows: MarketStock[]
-  sector?: string
-  onSectorChange: (sector?: string) => void
-  loading: boolean
-}) {
-  const sectors = [...new Set(rows.map((stock) => stock.sector))].sort()
-  const current = sector && sectors.includes(sector) ? sector : undefined
-  const shown = current ? rows.filter((stock) => stock.sector === current) : rows
-
-  return (
-    <section className="market-panel" aria-labelledby="sample-heatmap-title">
-      <div className="market-panel-heading">
-        <div>
-          <h2 id="sample-heatmap-title">Stock heatmap</h2>
-          <p className="market-muted">Sample stocks · equal-sized tiles</p>
-        </div>
-        <select data-testid="market-sample-sector" aria-label="Sample heatmap sector" value={current ?? ''}
-          onChange={(event) => onSectorChange(event.target.value || undefined)} disabled={sectors.length === 0}>
-          <option value="">All sectors</option>
-          {sectors.map((name) => <option key={name} value={name}>{name}</option>)}
-        </select>
-      </div>
-      {shown.length > 0 ? (
-        <div className="market-sample-heatmap">
-          {shown.map(({ symbol, change_pct }) => (
-            <Link to={tickerPath(symbol)} key={symbol} data-testid={`market-sample-${symbol}`}
-              style={{ background: heatColor(change_pct ?? 0) }}>
-              <strong>{symbol}</strong><span>{pct(change_pct ?? 0)}</span>
-            </Link>
-          ))}
-        </div>
-      ) : <p className="market-empty" role="status">{loading ? 'Loading sample quotes…' : 'Sample quotes are unavailable.'}</p>}
-    </section>
-  )
-}
-
 const quoteTime = new Intl.DateTimeFormat('en-US', {
   month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York', timeZoneName: 'short',
 })
@@ -248,13 +211,13 @@ export function MarketOverview({ navigation }: { navigation: ReactNode }) {
           </div>
         </header>
         <Benchmarks benchmarks={extras.benchmarks} />
-        {status === 'unconfigured' && <p className="market-status-warning" role="status">Showing a 26-stock sample. The full-market feed is not connected.</p>}
+        {useSample && <FinvizMarketMap />}
+        {useSample && <p className="market-muted">Breadth, movers, and sector figures below cover a 26-stock sample.</p>}
         {available && (status === 'partial' || market?.stale || snapshot.error) &&
           <p className="market-status-warning" role="status">Some exchange data is unavailable or from an earlier snapshot. See quote coverage below.</p>}
         {summary && summary.breadth.universeSize > 0 && <Breadth breadth={summary.breadth} exchangeCoverage={summary.exchangeCoverage} sample={useSample} />}
         <div className="market-home-grid">
-          {useSample ? <SampleHeatmap rows={sample.data?.rows ?? []} loading={sample.loading} sector={sector} onSectorChange={setSector} />
-            : <FullMarketMap items={map.data?.items ?? []} total={map.data?.total ?? 0} onSelect={selectTicker}
+          {!useSample && <FullMarketMap items={map.data?.items ?? []} total={map.data?.total ?? 0} onSelect={selectTicker}
               state={mapState} compact sector={sector} onSectorChange={setSector} />}
           <Movers snapshot={summary} loading={useSample ? sample.loading : snapshot.loading} sample={useSample} />
           <Sectors sectors={summary?.sectors ?? []} loading={useSample ? sample.loading : snapshot.loading} />
