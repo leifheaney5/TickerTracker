@@ -25,16 +25,20 @@ beforeEach(() => {
 })
 
 describe('MarketViews', () => {
-  it('keeps synthetic tiles out of the stock map when the full feed is unconfigured', async () => {
+  it('shows the attributed Finviz All Stocks map when the native feed is unconfigured', async () => {
     render(<MemoryRouter><MarketViews sub="map" /></MemoryRouter>)
-    expect(await screen.findByText('Connect a full-market data feed to load the stock heatmap.')).toBeVisible()
+    const map = await screen.findByTitle('Finviz All Stocks heatmap')
+    expect(map).toHaveAttribute('src', 'https://finviz.com/widgets/map?t=sec_all&st=d1&equal_size=false&theme=dark')
+    expect(screen.getByRole('link', { name: 'Market map by FINVIZ' })).toHaveAttribute('href', 'https://finviz.com/map?t=sec_all&st=d1')
+    expect(screen.queryByTestId('market-view-exchange')).toBeNull()
     expect(screen.queryByTestId('full-market-map-canvas')).toBeNull()
   })
 
   it('switches to the existing Crypto map', async () => {
     render(<MemoryRouter><MarketViews sub="map" /></MemoryRouter>)
-    await screen.findByText('Connect a full-market data feed to load the stock heatmap.')
+    await screen.findByTitle('Finviz All Stocks heatmap')
     fireEvent.click(screen.getByTestId('map-universe-crypto'))
     expect(screen.getByRole('region', { name: 'Crypto heatmap' })).toBeVisible()
+    expect(screen.queryByTitle('Finviz All Stocks heatmap')).toBeNull()
   })
 })
