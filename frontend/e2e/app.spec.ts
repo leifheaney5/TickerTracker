@@ -132,9 +132,9 @@ test.describe('Initial-load performance', () => {
     })
     await page.goto('/market')
     await expect(page.getByRole('banner').getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
-    await expect.poll(() => ['/api/fng', '/api/quotes', '/api/news'].map(
+    await expect.poll(() => ['/api/fng', '/api/quotes', '/api/news', '/api/market/overview'].map(
       (endpoint) => requests.filter((path) => path === endpoint).length,
-    )).toEqual([1, 1, 1])
+    )).toEqual([1, 1, 1, 1])
     expect(requests.some((path) => /^\/api\/(pulse|fundamentals|ratings|history\/NVDA)(?:\/|$)/.test(path))).toBe(false)
   })
 })

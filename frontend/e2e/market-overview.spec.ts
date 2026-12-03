@@ -1,125 +1,81 @@
-import { test, expect, type Page } from '@playwright/test'
-import { envelope } from './fixtures'
-import { MarketOverviewPage } from './pages/MarketOverviewPage'
-
-function providerQuote(price: number, change_pct: number, volume = 0) {
-  return {
-    price, change_pct, volume, quote_source: 'yahoo', quote_stale: false,
-    day_open: price, day_high: price, day_low: price, prev_close: price / (1 + change_pct / 100),
-  }
-}
-
-async function mockBootstrap(page: Page, stockQuotes = true) {
-  const quotes = stockQuotes ? {
-    SPY: providerQuote(600, 0.5),
-    QQQ: providerQuote(500, 0.65),
-    DIA: providerQuote(400, -0.1),
-    IWM: providerQuote(200, 0),
-    AAPL: providerQuote(195, 2.1, 2_000_000),
-    ORCL: providerQuote(120, 0, 3_000_000),
-    XOM: providerQuote(105, -1.8),
-    NVDA: { ...providerQuote(120, 99), quote_source: 'mock' },
-    MSFT: { ...providerQuote(450, -99), quote_stale: true },
-  } : {}
-
-  await page.route('**/api/**', (route) => {
-    const { pathname, searchParams } = new URL(route.request().url())
-    if (pathname === '/api/auth/me') return route.fulfill({ json: { user: null } })
-    if (pathname === '/api/auth/providers') return route.fulfill({ json: { google: false, apple: false } })
-    if (pathname === '/api/quotes') {
-      return route.fulfill({ contentType: 'application/json', body: envelope({ quotes, market_status: 'After-Hours' }) })
-    }
-    if (pathname === '/api/fng') {
-      return route.fulfill({ contentType: 'application/json', body: envelope({ value: 62, label: 'Greed' }) })
-    }
-    if (pathname === '/api/news' && searchParams.has('market')) {
-      return route.fulfill({ contentType: 'application/json', body: envelope([
-        { headline: 'Market wraps up the session', source: 'Fixture Wire', datetime: 'Dec 2', url: 'https://example.com/markets', sentiment: 'Neutral', symbol: '' },
-      ]) })
-    }
-    return route.fulfill({ status: 404, json: { error: 'No fixture data for this endpoint' } })
-  })
-}
+import { test, expect } from '@playwright/test'
+import { mockMarket } from './full-market-fixture'
 
 test.describe('Market home', () => {
-  test('shows labeled ETF prices, the stock sample, and market headlines', async ({ page }) => {
-    await mockBootstrap(page)
-    await new MarketOverviewPage(page).gotoOverview()
+  test('shows market-wide breadth, benchmarks, and headlines', async ({ page }) => {
+    await mockMarket(page)
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/dashboard$/)
     const benchmarks = page.getByRole('region', { name: 'Benchmark ETFs' })
-    for (const [symbol, name] of [['SPY', 'S&P 500'], ['QQQ', 'Nasdaq-100'], ['DIA', 'Dow Industrials'], ['IWM', 'Russell 2000']]) {
+    for (const symbol of ['SPY', 'QQQ', 'DIA', 'IWM']) {
       const card = benchmarks.getByTestId(`market-benchmark-${symbol}`)
-      await expect(card).toContainText(name)
       await expect(card).toContainText(`${symbol} · ETF`)
       await expect(card).toContainText(/\$[\d,.]+/)
     }
-    await expect(page.getByText('3 of 26 tracked stocks quoted')).toBeVisible()
+    await expect(page.getByText('3,253 of 3,254 listed stocks quoted')).toBeVisible()
+    await expect(page.getByTestId('full-market-map-coverage')).toContainText('3,254')
     await expect(page.getByTestId('market-headline-0')).toHaveAttribute('href', 'https://example.com/markets')
     await expect(page.getByTestId('market-crypto-sentiment')).toBeVisible()
-    await expect(page.getByTestId('treemap-tile-NVDA')).toHaveCount(0)
-    await expect(page.getByTestId('treemap-tile-MSFT')).toHaveCount(0)
   })
 
-  test('switches between gainers, decliners, and reported volume', async ({ page }) => {
-    await mockBootstrap(page)
-    await new MarketOverviewPage(page).gotoOverview()
+  test('ranks gainers, decliners, and reported volume', async ({ page }) => {
+    await mockMarket(page)
+    await page.goto('/market')
     await expect(page.getByTestId('market-mover-AAPL')).toBeVisible()
     await page.getByTestId('market-movers-losers').click()
     await expect(page.getByTestId('market-mover-XOM')).toBeVisible()
-    await expect(page.getByTestId('market-mover-AAPL')).toHaveCount(0)
     await page.getByTestId('market-movers-mostActive').click()
-    const volume = page.getByRole('table', { name: 'Most active' })
-    await expect(volume.getByRole('row').nth(1)).toContainText('ORCL')
-    await expect(page.getByText('Reported share volume · 2 of 3 quoted stocks')).toBeVisible()
+    await expect(page.getByRole('table', { name: 'Most active' }).getByRole('row').nth(1)).toContainText('ORCL')
+    await expect(page.getByTestId('market-mover-ZZZZ')).toHaveCount(0)
   })
 
-  test('filters the heatmap by sector and opens a ticker by keyboard', async ({ page }) => {
-    await mockBootstrap(page)
-    await new MarketOverviewPage(page).gotoOverview()
-    await expect(page.getByTestId('treemap-tile-XOM')).toBeVisible()
-    await page.getByTestId('home-heatmap-sector').selectOption('Technology')
-    await expect(page.getByTestId('treemap-tile-XOM')).toHaveCount(0)
-    await page.getByTestId('treemap-tile-AAPL').press('Enter')
-    await expect(page).toHaveURL(/\/ticker\/AAPL$/)
-    await expect(page.getByRole('button', { name: '＋ Compare stocks' })).toBeVisible()
+  test('opens a ticker outside the first page and filters by exchange', async ({ page }) => {
+    await mockMarket(page)
+    await page.goto('/market')
+    const directory = page.getByTestId('market-stock-directory')
+    await expect(directory.getByText('3,254 listed stocks')).toBeVisible()
+    await page.getByTestId('market-stocks-next').click()
+    await expect(directory.getByText('Page 2 of 66')).toBeVisible()
+    await page.getByTestId('market-stock-search').fill('TEST3200')
+    await page.getByTestId('market-stock-search-submit').click()
+    await directory.getByTestId('market-directory-TEST3200').click()
+    await expect(page).toHaveURL(/\/ticker\/TEST3200$/)
     await page.goBack()
-    await expect(page.getByRole('heading', { name: 'Market Overview' })).toBeVisible()
+    await page.getByTestId('market-exchange').selectOption('AMEX')
+    await expect(directory.getByTestId('market-directory-ZZZZ')).toBeVisible()
+    await expect(directory.getByTestId('market-directory-AAPL')).toHaveCount(0)
+    await expect(page.getByText('0 of 1 listed stocks quoted')).toBeVisible()
   })
 
-  test('shrinks the populated heatmap when the viewport narrows', async ({ page }) => {
+  test('shrinks a populated market map when the viewport narrows', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await mockBootstrap(page)
-    await new MarketOverviewPage(page).gotoOverview()
-    const heatmap = page.getByTestId('treemap-svg')
+    await mockMarket(page)
+    await page.goto('/market')
+    const heatmap = page.getByTestId('full-market-map-canvas')
     await expect(heatmap).toBeVisible()
     await expect.poll(async () => (await heatmap.boundingBox())?.width ?? 0).toBeGreaterThan(600)
-
     await page.setViewportSize({ width: 390, height: 820 })
     await expect.poll(async () => (await heatmap.boundingBox())?.width ?? Infinity).toBeLessThan(390)
     await expect.poll(() => page.getByTestId('market-home').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
-    await expect(page.getByTestId('treemap-tile-AAPL')).toBeVisible()
   })
 
-  test('keeps unavailable quote data blank', async ({ page }) => {
-    await mockBootstrap(page, false)
-    await new MarketOverviewPage(page).gotoOverview()
-    const heatmap = page.getByRole('region', { name: 'Stock heatmap' })
-    await expect(heatmap.getByText('Stock quotes are temporarily unavailable.')).toBeVisible()
-    await expect(heatmap.getByText('0 of 26 tracked stocks quoted')).toBeVisible()
-    await expect(page.getByTestId('market-benchmark-SPY')).toContainText('—')
-    await expect(page.getByTestId('treemap-svg')).toHaveCount(0)
+  test('preserves a clearly labeled sample when the full-market feed is absent', async ({ page }) => {
+    await mockMarket(page, true)
+    await page.goto('/market')
+    await expect(page.getByText('Showing a 26-stock sample. The full-market feed is not connected.')).toBeVisible()
+    await expect(page.getByText('1 of 26 sample stocks quoted')).toBeVisible()
+    await expect(page.getByTestId('market-sample-AAPL')).toHaveAttribute('href', '/ticker/AAPL')
+    await expect(page.getByRole('heading', { name: 'Market breadth' })).toHaveCount(0)
+    await expect(page.getByTestId('full-market-map-canvas')).toHaveCount(0)
+    await expect(page.getByTestId('market-stock-directory')).toHaveCount(0)
   })
 })
 
-test.describe('Market Sectors (/sectors)', () => {
-  test('blanks unavailable historical sector data and retains timeframe controls', async ({ page }) => {
-    await mockBootstrap(page)
-    const overview = new MarketOverviewPage(page)
-    await overview.gotoSectors()
-    await expect(overview.sectorsMatrix.getByText('—', { exact: true }).first()).toBeVisible()
-    await expect(overview.sectorsDisclosure).toBeVisible()
-    await expect(page.getByText('Energy', { exact: true }).first()).toBeVisible()
-    await expect(page.getByText('Ranked ·', { exact: false })).toBeVisible()
-    await expect(page.getByRole('button', { name: '1D' })).toBeVisible()
-    await expect(page.getByRole('button', { name: '1M' })).toBeVisible()
-  })
+test('Sectors uses actual coverage and daily moves', async ({ page }) => {
+  await mockMarket(page)
+  await page.goto('/sectors')
+  const table = page.getByTestId('market-sector-performance')
+  await expect(table.getByRole('row', { name: /Technology/ })).toContainText('3,252')
+  await page.getByTestId('market-view-exchange').selectOption('NYSE')
+  await expect(table.getByRole('row', { name: /Energy/ })).toContainText('-1.80%')
 })
