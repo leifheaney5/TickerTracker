@@ -78,7 +78,7 @@ export function StockChart() {
     )
   }
 
-  const ACC = 'var(--accent)'
+  const seriesColor = 'var(--chartSeries)'
   const W = Math.max(360, Math.round(width))
   const H = 366
   const padL = 8
@@ -107,7 +107,7 @@ export function StockChart() {
 
   if (compareActive) {
     const syms = [selected, ...compare]
-    const cols = [ACC, ...compare.map((_, i) => COMPARE_COLORS[i % 4])]
+    const cols = [seriesColor, ...compare.map((_, i) => COMPARE_COLORS[i % COMPARE_COLORS.length])]
     const datas = syms.map((s) => seriesOf(s).map((x) => x.c))
     const norm = datas.map((a) => a.map((v) => (v / a[0] - 1) * 100))
     const flat = norm.flat()
@@ -164,14 +164,14 @@ export function StockChart() {
         kids.push(
           <defs key="defs">
             <linearGradient id="cA" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={ACC} stopOpacity={0.28} />
-              <stop offset="100%" stopColor={ACC} stopOpacity={0} />
+              <stop offset="0%" stopColor={seriesColor} stopOpacity={0.28} />
+              <stop offset="100%" stopColor={seriesColor} stopOpacity={0} />
             </linearGradient>
           </defs>
         )
         kids.push(<path key="areaPath" d={area} fill="url(#cA)" />)
       }
-      kids.push(<path key="line" d={d} fill="none" stroke={ACC} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />)
+      kids.push(<path key="line" d={d} fill="none" stroke={seriesColor} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />)
     }
     const last = ser[ser.length - 1]
     const ly = yP(last.c)
@@ -179,7 +179,7 @@ export function StockChart() {
     const lcol = lastUp ? 'var(--up)' : 'var(--down)'
     kids.push(<line key="lastline" x1={padL} y1={ly} x2={W - padR} y2={ly} stroke={lcol} strokeWidth={1} strokeDasharray="2 3" opacity={0.55} />)
     kids.push(<rect key="lasttag" x={W - padR + 1} y={ly - 9} width={padR - 2} height={18} rx={3} fill={lcol} />)
-    kids.push(<text key="lasttxt" x={W - padR / 2} y={ly + 3} fill="var(--accentInk)" fontSize={11} fontWeight={700} fontFamily={FONT_MONO} textAnchor="middle">{'$' + last.c.toFixed(last.c > 500 ? 0 : 1)}</text>)
+    kids.push(<text key="lasttxt" x={W - padR / 2} y={ly + 3} fill="var(--marketBadgeInk)" fontSize={11} fontWeight={700} fontFamily={FONT_MONO} textAnchor="middle">{'$' + last.c.toFixed(last.c > 500 ? 0 : 1)}</text>)
     if (brush) { const xa = X(Math.min(brush.a, brush.b)); const xb = X(Math.max(brush.a, brush.b)); kids.push(<rect key="brush" x={Math.min(xa, xb) - cw / 2} y={padT} width={Math.abs(xb - xa) + cw} height={priceH} fill="var(--accent)" opacity={0.13} />) }
     if (hover != null && ser[hover]) {
       const c = ser[hover]

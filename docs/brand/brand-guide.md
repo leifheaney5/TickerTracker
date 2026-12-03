@@ -78,19 +78,17 @@ not a recommendation.
   in the band color, text `--tx`, background `--cardHi` (`#1a1e25`).
 - **Sparkline** (signal history): a 1.5px polyline in the *current* band color over a
   `--line` baseline; this is the F3 "trending up 5 days" surface.
-- **Mono micro-arc**: the 180° arc used inside the logo tile (see §5).
 
 ---
 
 ## 3. Color system
 
-The dark palette is canonical and unchanged. This section **names** it and adds
-Pulse semantics. All values from `frontend/src/theme/tokens.ts` (`COLORS`).
+The dark palette comes from `frontend/src/theme/tokens.ts` (`COLORS`).
 
 ### 3.1 Surfaces (dark, canonical)
 | Token | Hex | Role |
 |---|---|---|
-| `--bg` | `#0a0b0d` | app background, theme-color meta |
+| `--bg` | `#0b1016` | app background and install theme |
 | `--panel` | `#0f1115` | panels / rails |
 | `--card` | `#14171c` | cards, the icon tile |
 | `--cardHi` | `#1a1e25` | raised/hover card, chips |
@@ -102,21 +100,22 @@ Pulse semantics. All values from `frontend/src/theme/tokens.ts` (`COLORS`).
 |---|---|---|
 | `--tx` | `#e9ebee` | primary text, numerals, needle |
 | `--tx2` | `#9aa1ab` | secondary / captions / Neutral band |
-| `--tx3` | `#5b626c` | tertiary, scale ticks, sign-off line |
+| `--tx3` | `#7a8290` | tertiary text and chart ticks |
 
 ### 3.3 Semantic & signal
 | Token | Hex | Role |
 |---|---|---|
-| `--up` / `--accent` | `#3ddc84` | gains, primary action, **Hot** band |
+| `--accent` | `#9aa7ff` | primary actions, selection, and keyboard focus |
+| `--up` | `#3ddc84` | gains, rising candles, **Hot** band |
 | `--down` | `#ff5d73` | losses — **excluded from Pulse bands** |
 | `--warn` | `#ffb347` | warnings, **Building** band |
 | `--warn2` | `#ff9f43` | warning hover/emphasis |
-| `--accentInk` | `#06120b` | text on green action surfaces |
+| `--accentInk` | `#141c27` | text on periwinkle controls |
+| `--danger` | `#f6a4cf` | errors and destructive actions |
+| `--chartSeries` | `#dce6f7` | primary price and comparison line |
 | `COMPARE_COLORS[0]` | `#4f8cff` | chart overlay blue, **Cooling** band |
 
-> Light theme (`LIGHT_COLORS`) is the existing AA-tuned variant. For the Pulse band
-> scale on light, map: Cooling `#4f8cff`, Neutral `--tx2 #5b626c`, Building
-> `--warn #b8731a`, Hot `--accent #14a85a`. Same semantics, theme-correct contrast.
+Use a checkmark and a label for confirmations. Use signed percentages for market moves.
 
 ---
 
@@ -145,39 +144,19 @@ prose in mono; band labels always carry the band color.
 
 ## 5. Logo & app icon
 
-**The mark.** The existing app icon (`frontend/public/favicon.svg`) is two
-overlapping **T**s — an up-green `#3ddc84` T and a down-red `#ff5d73` T — in a
-`--card` rounded tile. It already encodes "Ticker Tracker" + "up/down markets." We
-**keep it** and give it a story.
-
-**Icon story.** Two tickers, two directions, one calm surface. The green T leads
-(optimistic, signal-positive); the red T grounds it (honest about downside). The
-rounded `#14171c` tile is the app's own card — the brand literally lives on the
-same surface the product is made of.
-
-**Evolution — the Pulse arc.** The horizontal lockup
-(`frontend/public/brand/wordmark.svg`) seats the dual-T mark above a 180° **Pulse
-arc** sweeping cool `#4f8cff` → warn `#ffb347` → accent `#3ddc84`. This ties the
-identity to the new headline metric without altering the standalone app icon (which
-stays exactly as shipped, to avoid touching `index.html`/manifest on this track).
-
-**Wordmark.** "Ticker" in `--tx` `#e9ebee`, "Tracker" in `--tx2` `#9aa1ab`, Sora
-800, -0.5 tracking — the two-tone split echoes the dual-T duality. Optional
-sign-off "SIGNAL, NOT NOISE" in mono `--tx3`.
-
-**Clear space:** ≥ 0.5× tile height on all sides. **Min sizes:** tile 24px;
-full lockup 160px wide. **Don'ts:** no gradients on the T's, no recoloring the
-tile lighter than `--card`, no stretching, no red band in any Pulse-adjacent art.
+The approved artwork pairs the green and red candlestick-shaped Ts with the
+TickerTracker wordmark. Use the horizontal lockup on dark site chrome, the
+standalone mark on compact headers, and the wordmark in the footer. The light
+exports are available for light backgrounds. Use the WebP images where
+supported, with the corresponding PNG as a fallback.
 
 ---
 
-## 6. Social / OG card (summary — full spec in `og-card-spec.md`)
+## 6. Social previews
 
-Every share leads with **Pulse**. A 1200×630 dark card on `--bg`, the Pulse dial at
-right, ticker + score + band at left, the wordmark and `tickertracker.info` as
-footer. The card is the brand's primary growth surface (the existing PNG export and
-shared-watchlist feature should adopt this template). Full layout, coordinates, and
-the honesty disclaimer line are in `docs/brand/og-card-spec.md`.
+The site uses the provided 1200 × 630 banner as its primary link image. The
+1080 × 1080 image is available for square placements. Watchlist image exports
+use the dark lockup.
 
 ---
 
@@ -195,8 +174,10 @@ the honesty disclaimer line are in `docs/brand/og-card-spec.md`.
 | Asset | Path |
 |---|---|
 | Brand guide (this doc) | `docs/brand/brand-guide.md` |
-| OG card spec | `docs/brand/og-card-spec.md` |
-| Pulse dial demo (SVG) | `frontend/public/brand/pulse-dial.svg` |
-| Wordmark lockup (SVG) | `frontend/public/brand/wordmark.svg` |
-| App icon (existing, unchanged) | `frontend/public/favicon.svg` |
+| Header lockups | `frontend/public/logo-dark.*`, `logo-light.*` |
+| Wordmark and standalone mark | `frontend/public/wordmark-dark.*`, `wordmark-light.*`, `brand-mark.*` |
+| Link previews | `frontend/public/og-image.png`, `social-square.png` |
+| Browser and install icons | `frontend/public/favicon.ico`, `favicon-*x*.png`, `apple-touch-icon.png`, `icon-*.png` |
+| High-resolution app artwork | `frontend/public/app-icon-1024.png`, `ios-app-icon-1024.png` |
+| Pulse dial demo | `frontend/public/brand/pulse-dial.svg` |
 | Token source of truth | `frontend/src/theme/tokens.ts` |

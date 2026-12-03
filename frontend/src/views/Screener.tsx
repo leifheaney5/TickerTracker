@@ -164,7 +164,7 @@ export function Screener() {
                   style={{
                     height: 28, padding: '0 9px', borderRadius: 7, border: '1px solid var(--line2)',
                     background: 'var(--bg)', color: 'var(--tx)', fontFamily: FONT_SANS, fontSize: '12px',
-                    outline: 'none', width: 156,
+                    width: 156,
                   }}
                 />
                 <button
@@ -276,7 +276,7 @@ export function Screener() {
                   <div style={{ padding: '12px 12px', fontFamily: FONT_MONO, fontSize: '12.5px', color: 'var(--tx2)' }}>{f ? capStr(f.market_cap) : <Skeleton inline width={48} height={12} />}</div>
                   <div style={{ padding: '12px 12px', fontFamily: FONT_MONO, fontSize: '12.5px', color: 'var(--tx2)' }}>{f ? (f.pe ? String(f.pe) : '—') : <Skeleton inline width={32} height={12} />}</div>
                   <div style={{ padding: '12px 12px' }}>
-                    <button onClick={() => toggleCmp(sym)} style={{ height: 28, padding: '0 11px', borderRadius: 7, cursor: 'pointer', fontFamily: FONT_SANS, fontSize: '11.5px', fontWeight: 600, border: `1px solid ${inCmp ? 'var(--accent)' : 'var(--line2)'}`, background: inCmp ? 'rgba(61,220,132,.1)' : 'transparent', color: inCmp ? 'var(--accent)' : 'var(--tx2)' }}>
+                    <button onClick={() => toggleCmp(sym)} style={{ height: 28, padding: '0 11px', borderRadius: 7, cursor: 'pointer', fontFamily: FONT_SANS, fontSize: '11.5px', fontWeight: 600, border: `1px solid ${inCmp ? 'var(--accent)' : 'var(--line2)'}`, background: inCmp ? 'var(--accentTint)' : 'transparent', color: inCmp ? 'var(--accent)' : 'var(--tx2)' }}>
                       {inCmp ? '✓ Added' : '+ Compare'}
                     </button>
                   </div>

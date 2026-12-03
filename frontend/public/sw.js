@@ -1,7 +1,6 @@
 // Ticker Tracker — service worker (Web Push + offline shell)
 // Handles push events from the server and notificationclick to deep-link into
-// the app. Kept minimal: no offline cache — the PWA manifest already handles
-// that in the app shell.
+// the app. The worker does not cache the app shell.
 
 self.addEventListener('push', (event) => {
   let data = {}
@@ -16,7 +15,7 @@ self.addEventListener('push', (event) => {
   const options = {
     body: data.body || '',
     icon: '/icon-192.png',
-    badge: '/favicon-32.png',
+    badge: '/favicon-32x32.png',
     data: { url: data.url || '/' },
   }
   event.waitUntil(self.registration.showNotification(title, options))
