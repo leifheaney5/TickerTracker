@@ -9,6 +9,7 @@ import type {
   WatchlistWithItems, WatchlistItemFull, BillingState,
   Transaction, PortfolioPnl, DividendsResponse, BenchmarkResponse, BenchmarkIndex, BenchmarkTf,
   PriceAlertSettings, TargetPriceAlert, TargetPriceAlertUpdate,
+  MarketExchange, MarketOverviewResponse, MarketMapResponse, MarketStocksResponse,
 } from './types'
 
 export interface Result<T> {
@@ -72,6 +73,19 @@ async function send<T>(path: string, method: string, body?: unknown): Promise<Re
 }
 
 export const api = {
+  marketOverview: (exchange?: MarketExchange) =>
+    get<MarketOverviewResponse>(exchange ? `/api/market/overview?exchange=${exchange}` : '/api/market/overview'),
+  marketMap: (exchange?: MarketExchange) =>
+    get<MarketMapResponse>(exchange ? `/api/market/map?exchange=${exchange}` : '/api/market/map'),
+  marketStocks: ({ exchange, sector, search, page, limit }: {
+    exchange?: MarketExchange; sector?: string; search?: string; page: number; limit: number
+  }) => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) })
+    if (exchange) params.set('exchange', exchange)
+    if (sector) params.set('sector', sector)
+    if (search) params.set('search', search)
+    return get<MarketStocksResponse>(`/api/market/stocks?${params}`)
+  },
   quotes: (syms: string[]) =>
     get<QuotesResponse>(`/api/quotes?syms=${encodeURIComponent(syms.join(','))}`),
   history: (sym: string, tf: Timeframe) =>
