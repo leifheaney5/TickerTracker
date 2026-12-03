@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Made the home dashboard a market overview with benchmark ETFs, stock breadth, a heatmap, movers, sector snapshots, and headlines. Ticker charts retain their own routes.
+- Made the home dashboard a market overview with benchmark ETFs, stock breadth, a heatmap, movers, sector snapshots, and headlines. Ticker charts retain their own routes. The populated heatmap resizes with the viewport.
 - Updated the website, install icons, and social previews with the TickerTracker brand assets.
 - Separated the periwinkle interface accent from green and red market direction, and clarified price target labels and alert statuses.
 - Grouped digest schedules and added watchlist mover slider shortcuts with a saved-rule summary.
