@@ -30,4 +30,6 @@ def test_security_headers_present():
     r = app.test_client().get("/api/health")
     assert r.headers.get("X-Content-Type-Options") == "nosniff"
     assert r.headers.get("X-Frame-Options") == "DENY"
-    assert "frame-ancestors 'none'" in r.headers.get("Content-Security-Policy", "")
+    policy = r.headers.get("Content-Security-Policy", "").split("; ")
+    assert "frame-ancestors 'none'" in policy
+    assert "frame-src https://finviz.com/widgets/map" in policy

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MARKET_EXCHANGES, type MarketExchange, type MarketOverviewResponse } from '../api/types'
 import { Treemap, heatColor, type TreemapItem } from '../charts/Treemap'
+import { FinvizMarketMap } from '../components/FinvizMarketMap'
 import { FullMarketMap } from '../components/FullMarketMap'
 import { MarketStockDirectory } from '../components/MarketStockDirectory'
 import { useMarketMap, useMarketOverview } from '../hooks/useMarketOverview'
@@ -50,10 +51,13 @@ function StocksMarketMap() {
   const [exchange, setExchange] = useState<MarketExchange>()
   const [sector, setSector] = useState<string>()
   const overview = useMarketOverview(exchange)
-  const map = useMarketMap(exchange)
+  const useEmbed = overview.data?.status === 'unconfigured'
+  const map = useMarketMap(exchange, !useEmbed)
   const state = (map.loading || overview.loading) && !map.data ? 'loading'
     : map.error ? map.data ? 'partial' : 'unavailable'
     : overview.data?.status ?? (map.data?.items.length ? 'ready' : 'unavailable')
+
+  if (useEmbed) return <FinvizMarketMap />
 
   return (
     <>
