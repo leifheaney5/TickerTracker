@@ -59,12 +59,21 @@ test.describe('Market home', () => {
     await expect.poll(() => page.getByTestId('market-home').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
   })
 
-  test('preserves a clearly labeled sample when the full-market feed is absent', async ({ page }) => {
+  test('embeds All Stocks and labels sample statistics when the native feed is absent', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
     await mockMarket(page, true)
-    await page.goto('/market')
-    await expect(page.getByText('Showing a 26-stock sample. The full-market feed is not connected.')).toBeVisible()
+    await page.route('https://finviz.com/widgets/map?**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<h1>All Stocks map fixture</h1>' }))
+    await page.goto('/')
+    const map = page.getByTestId('finviz-market-map')
+    await expect(map.contentFrame().getByRole('heading', { name: 'All Stocks map fixture' })).toBeVisible()
+    await expect(map).toHaveAttribute('src', /[?&]t=sec_all[&]/)
+    await expect.poll(async () => (await map.boundingBox())?.width ?? 0).toBeGreaterThan(1000)
+    await page.setViewportSize({ width: 390, height: 820 })
+    await expect.poll(async () => (await map.boundingBox())?.width ?? Infinity).toBeLessThan(390)
+    await expect.poll(() => page.getByTestId('market-home').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    await expect(page.getByText('Breadth, movers, and sector figures below cover a 26-stock sample.')).toBeVisible()
     await expect(page.getByText('1 of 26 sample stocks quoted')).toBeVisible()
-    await expect(page.getByTestId('market-sample-AAPL')).toHaveAttribute('href', '/ticker/AAPL')
     await expect(page.getByRole('heading', { name: 'Market breadth' })).toHaveCount(0)
     await expect(page.getByTestId('full-market-map-canvas')).toHaveCount(0)
     await expect(page.getByTestId('market-stock-directory')).toHaveCount(0)

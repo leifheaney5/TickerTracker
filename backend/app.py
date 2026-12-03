@@ -50,6 +50,7 @@ def _security_headers(resp):
         "font-src 'self' https://fonts.gstatic.com; "
         "script-src 'self'; "
         "connect-src 'self'; "
+        "frame-src https://finviz.com/widgets/map; "
         "frame-ancestors 'none'; "
         "base-uri 'self'",
     )
