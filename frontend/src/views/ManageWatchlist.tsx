@@ -227,7 +227,7 @@ function TickerRow({
               height: 22, padding: '0 7px', borderRadius: 5, border: 'none',
               cursor: item.locked ? 'default' : 'pointer',
               fontSize: '10.5px', fontWeight: 700, fontFamily: FONT_SANS,
-              background: item.alert_dir === 'above' ? 'var(--up)' : 'var(--cardHi)',
+              background: item.alert_dir === 'above' ? 'var(--accent)' : 'var(--cardHi)',
               color: item.alert_dir === 'above' ? 'var(--accentInk)' : 'var(--tx3)',
               opacity: item.locked ? 0.5 : 1,
             }}
@@ -244,7 +244,7 @@ function TickerRow({
               height: 22, padding: '0 7px', borderRadius: 5, border: 'none',
               cursor: item.locked ? 'default' : 'pointer',
               fontSize: '10.5px', fontWeight: 700, fontFamily: FONT_SANS,
-              background: item.alert_dir === 'below' ? 'var(--down)' : 'var(--cardHi)',
+              background: item.alert_dir === 'below' ? 'var(--accent)' : 'var(--cardHi)',
               color: item.alert_dir === 'below' ? 'var(--accentInk)' : 'var(--tx3)',
               opacity: item.locked ? 0.5 : 1,
             }}
@@ -269,7 +269,8 @@ function TickerRow({
             disabled={item.locked}
             title={item.alert_active ? 'Alert on' : 'Alert off'}
             aria-label={`Toggle price alert for ${item.symbol}`}
-            style={{ height: 26, padding: '0 7px', borderRadius: 7, border: 'none', cursor: item.locked ? 'default' : 'pointer', fontSize: '11px', fontWeight: 700, background: item.alert_active ? 'var(--up)' : 'var(--cardHi)', color: item.alert_active ? 'var(--accentInk)' : 'var(--tx3)' }}
+            aria-pressed={item.alert_active}
+            style={{ height: 26, padding: '0 7px', borderRadius: 7, border: 'none', cursor: item.locked ? 'default' : 'pointer', fontSize: '11px', fontWeight: 700, background: item.alert_active ? 'var(--accent)' : 'var(--cardHi)', color: item.alert_active ? 'var(--accentInk)' : 'var(--tx3)' }}
           >
             {item.alert_active ? 'ON' : 'OFF'}
           </button>
@@ -445,7 +446,7 @@ function WatchlistCard({
                 onClick={() => { if (totalLists > 1) { deleteList(list.id); setMenuOpen(false) } }}
                 disabled={totalLists <= 1}
                 title={totalLists <= 1 ? 'Cannot delete the only list' : undefined}
-                style={{ ...menuItemStyle, color: totalLists <= 1 ? 'var(--tx3)' : 'var(--down)', cursor: totalLists <= 1 ? 'default' : 'pointer' }}
+                style={{ ...menuItemStyle, color: totalLists <= 1 ? 'var(--tx3)' : 'var(--danger)', cursor: totalLists <= 1 ? 'default' : 'pointer' }}
               >
                 Delete
               </button>

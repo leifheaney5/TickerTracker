@@ -50,7 +50,7 @@ export function StockHeader() {
   // /api/quotes → get_market_status(), a genuine US-ET time computation). Returns null for
   // 'Unknown' (pre-first-poll) so no pill renders until we have a real value.
   const STATUS_DISPLAY: Record<string, { label: string; bg: string; color: string }> = {
-    'Market Open':       { label: 'OPEN',        bg: 'rgba(61,220,132,.15)',   color: 'var(--up)' },
+    'Market Open':       { label: 'OPEN',        bg: 'var(--accentTint)',     color: 'var(--accent)' },
     'Pre-Market':        { label: 'PRE-MARKET',   bg: 'rgba(255,183,72,.12)',   color: '#ffb748' },
     'After-Hours':       { label: 'AFTER-HOURS',  bg: 'rgba(120,130,200,.14)', color: '#8892d4' },
     'Closed (Weekend)':  { label: 'CLOSED',       bg: 'rgba(180,180,200,.10)', color: 'var(--tx3)' },
@@ -102,8 +102,8 @@ export function StockHeader() {
                 style={{ fontFamily: FONT_MONO, fontSize: '32px', fontWeight: 600, letterSpacing: '-.01em', lineHeight: 1, color: priceColor }}>
                 {money(p)}
               </div>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '5px 11px', borderRadius: 9, fontFamily: FONT_MONO, fontSize: '14px', fontWeight: 600, background: up ? 'rgba(61,220,132,.12)' : 'rgba(255,93,115,.12)', color: up ? 'var(--up)' : 'var(--down)' }}>
-                {up ? '▲' : '▼'} {pct(c)} <span style={{ opacity: 0.8 }}>{(dayAbs >= 0 ? '+' : '') + money(Math.abs(dayAbs)).replace('$', '$')}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '5px 11px', borderRadius: 9, fontFamily: FONT_MONO, fontSize: '14px', fontWeight: 600, background: up ? 'var(--upTint)' : 'var(--downTint)', color: up ? 'var(--up)' : 'var(--down)' }}>
+                {up ? '▲' : '▼'} {pct(c)} <span style={{ opacity: 0.8 }}>{(dayAbs >= 0 ? '+' : '−') + money(Math.abs(dayAbs))}</span>
               </span>
               <span style={{ fontSize: '12px', color: 'var(--tx3)' }}>Today</span>
             </>

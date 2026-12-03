@@ -131,10 +131,7 @@ test.describe('Auth modal — ARIA dialog semantics', () => {
 
 test.describe('SignalChips — ARIA and tooltip visibility on keyboard focus', () => {
   /**
-   * Use the store's default selected ticker (NVDA) on /dashboard to avoid
-   * depending on the RouterBridge URL → state async chain.  The Dashboard
-   * renders PulseDial for NVDA immediately; PulseDial calls loadPulse('NVDA'),
-   * which is intercepted here.
+   * The NVDA ticker page loads its Pulse data through the mocked routes below.
    *
    * A single catch-all handler for all /api/pulse/** routes dispatches on the
    * request URL to return the correct fixture for each sub-route.
@@ -233,9 +230,7 @@ test.describe('SignalChips — ARIA and tooltip visibility on keyboard focus', (
   })
 
   test('chip button has aria-describedby; tooltip has role=tooltip and becomes visible on keyboard focus', async ({ page }) => {
-    // Navigate to /dashboard with the default selected = NVDA.  This is simpler
-    // than /ticker/AAPL because it avoids the RouterBridge URL→state async delay.
-    await page.goto('/dashboard')
+    await page.goto('/ticker/NVDA')
 
     const chip = page.getByTestId('signal-chip-near-target')
 

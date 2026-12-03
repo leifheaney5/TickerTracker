@@ -182,17 +182,24 @@
   color: var(--accent);
 }
 
-.alerts-status-triggered {
+.alerts-status-triggered,
+.alerts-delivery > li[data-status='sent'] {
+  color: var(--tx);
+}
+
+.alerts-delivery > li[data-status='expired'],
+.alerts-delivery > li[data-status='unknown'] {
   color: var(--warn);
 }
 
-.alerts-delivery > li[data-status='sent'] {
-  color: var(--up);
+.alerts-delivery > li[data-status='failed'],
+.alerts-danger {
+  color: var(--danger);
 }
 
-.alerts-delivery > li[data-status='failed'],
-.alerts-delivery > li[data-status='expired'] {
-  color: var(--down);
+.alerts-danger:hover {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .alerts-message {
@@ -210,10 +217,6 @@
 
 .alerts-message > button {
   margin-inline-start: 8px;
-}
-
-.alerts-success {
-  color: var(--up);
 }
 
 @media (max-width: 640px) {

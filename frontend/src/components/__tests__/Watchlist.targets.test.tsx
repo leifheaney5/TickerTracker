@@ -42,9 +42,9 @@ describe('Watchlist target sorting and presentation', () => {
 
   it('renders both configured target rows with direction-aware status', () => {
     render(<Watchlist />)
-    expect(screen.getByText('Buy $190.00 · 5.0% away')).toBeInTheDocument()
-    expect(screen.getByText('Sell $250.00 · 25.0% away')).toBeInTheDocument()
-    expect(screen.getByText('Buy $210.00 · ✓ Reached')).toBeInTheDocument()
+    expect(screen.getByText('Buy ≤ $190.00 · 5.0% away')).toBeInTheDocument()
+    expect(screen.getByText('Sell ≥ $250.00 · 25.0% away')).toBeInTheDocument()
+    expect(screen.getByText('Buy ≤ $210.00 · Reached')).toBeInTheDocument()
   })
 
   it('sorts closest buy targets with reached rows first and missing targets last', async () => {

@@ -1,9 +1,12 @@
 # Ticker Tracker — Open Graph / Social Share Card Spec
 
+> The site's live link previews use the approved `frontend/public/og-image.png`
+> and `frontend/public/social-square.png`. This specification covers the Pulse
+> card concept.
+
 > A precise build spec for the 1200×630 share card. Every share leads with
 > **Pulse**, the brand's headline metric. Colors are real tokens from
-> `frontend/src/theme/tokens.ts`. Use this for: the static site OG image, the
-> existing PNG export, and shared-watchlist cards.
+> `frontend/src/theme/tokens.ts`. Use this when designing ticker-specific Pulse cards.
 >
 > Honesty: the card always carries the disclaimer line (§6). Pulse is "a
 > transparent summary of public signals" — never advice, never a prediction.

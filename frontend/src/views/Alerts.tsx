@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { AlertDeliveryState, AlertTriggerReceipt, NotificationChannel, PriceAlertSettings, TargetPriceAlert, WatchlistItem } from '../api/types'
 import { Logo } from '../components/Logo'
+import { StatusIcon, StatusMessage } from '../components/StatusMessage'
 import { TargetAlertControls } from '../components/PriceAlertControls'
 import { alertQuote, formatAlertPrice, formatAlertTime } from '../lib/alertQuote'
 import { pct } from '../lib/format'
@@ -49,6 +50,9 @@ function DeliveryStatuses({ selected, deliveries = {} }: { selected: Notificatio
     {listed.map((channel) => {
       const status = deliveries[channel]
       return <li key={channel} data-status={status} title={status === 'sent' ? 'Accepted by the delivery provider' : undefined}>
+        {status === 'sent' && <StatusIcon tone="success" />}
+        {status === 'failed' && <StatusIcon tone="error" />}
+        {status === 'expired' && <StatusIcon tone="warning" />}
         {channels[channel]}{status && ` · ${deliveryLabels[status]}`}
       </li>
     })}
@@ -67,7 +71,7 @@ function TargetRule({ rule, name, onEdit }: { rule: TargetPriceAlert; name: stri
     <LatestQuote item={rule} />
     <div className="alerts-rule-status">
       <div className="alerts-status-heading">
-        <span className={`alerts-status ${rule.triggered_at ? 'alerts-status-triggered' : 'alerts-status-armed'}`}>{rule.triggered_at ? 'Triggered' : 'Armed'}</span>
+        <span className={`alerts-status ${rule.triggered_at ? 'alerts-status-triggered' : 'alerts-status-armed'}`}>{rule.triggered_at ? <><StatusIcon tone="success" />Triggered</> : 'Armed'}</span>
         {triggeredAt && <span className="alerts-muted">{triggeredAt}</span>}
       </div>
       {trigger && <span className="alerts-muted">Observed {formatAlertPrice(trigger.price)}</span>}
@@ -91,7 +95,7 @@ function CustomRule({ item, listName, onRemove }: { item: WatchlistItem; listNam
     </div>
     <div className="alerts-edit alerts-actions">
       <Link to="/watchlist" className="alerts-secondary" aria-label={`Edit ${name} custom alert on the watchlist`} data-testid={`edit-custom-alert-${item.symbol}`}>Edit</Link>
-      <button type="button" className="alerts-secondary" onClick={onRemove} aria-label={`Remove ${name} custom alert`} data-testid={`remove-custom-alert-${item.symbol}`}>Remove</button>
+      <button type="button" className="alerts-secondary alerts-danger" onClick={onRemove} aria-label={`Remove ${name} custom alert`} data-testid={`remove-custom-alert-${item.symbol}`}>Remove</button>
     </div>
   </li>
 }
@@ -207,9 +211,9 @@ function SavedAlerts() {
         <h2 id="saved-alerts-heading">Saved alerts</h2>
         <Link to="/settings#notification-delivery" data-testid="alerts-delivery-settings">Delivery settings</Link>
       </header>
-      {notice && <p className="alerts-message alerts-success" role="status">{notice}</p>}
-      {loadError && <div className="alerts-message" role="alert">
-        Could not load saved price alerts.
+      {notice && <p className="alerts-message"><StatusMessage tone="success" announce>{notice}</StatusMessage></p>}
+      {loadError && <div className="alerts-message">
+        <StatusMessage tone="error" announce>Could not load saved price alerts.</StatusMessage>
         <button type="button" className="alerts-secondary" onClick={() => { setLoadError(false); setRefresh((value) => value + 1) }} data-testid="retry-saved-alerts">Retry</button>
       </div>}
       {hasRules && <ul className="alerts-rules" aria-label="Saved alert rules">

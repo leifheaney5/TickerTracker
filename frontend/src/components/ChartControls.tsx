@@ -28,8 +28,8 @@ export function ChartControls() {
     <div style={{ display: 'flex', gap: 9, alignItems: 'center', flexWrap: 'wrap' }}>
       {!compareActive && <div style={{ display: 'flex', gap: 3, padding: 3, borderRadius: 10, background: 'var(--card)', border: '1px solid var(--line)' }}>{CHART_TYPES.map((item) => <button key={item.value} onClick={() => setChartType(item.value)} style={ctStyle(item.value === chartType)}>{item.label}</button>)}</div>}
       {compareActive && <span style={{ fontSize: 11.5, color: 'var(--tx3)' }}>Normalized %</span>}
-      {compare.map((symbol) => <button key={symbol} onClick={() => toggleCompare(symbol)} aria-label={`Remove ${symbol} comparison`} style={{ height: 34, padding: '0 11px', borderRadius: 9, border: '1px solid var(--accent)', background: 'rgba(61,220,132,.1)', color: 'var(--accent)', fontWeight: 700, cursor: 'pointer' }}>{symbol} ×</button>)}
-      <button onClick={() => openFinder({ kind: 'compare' })} style={{ minHeight: 40, padding: '0 18px', borderRadius: 11, border: '1px solid var(--accent)', background: 'var(--accent)', color: 'var(--accentInk)', fontFamily: FONT_SANS, fontWeight: 800, fontSize: 13, cursor: 'pointer', boxShadow: '0 5px 18px rgba(61,220,132,.24)' }}>＋ Compare stocks</button>
+      {compare.map((symbol) => <button key={symbol} onClick={() => toggleCompare(symbol)} aria-label={`Remove ${symbol} comparison`} style={{ height: 34, padding: '0 11px', borderRadius: 9, border: '1px solid var(--accent)', background: 'var(--accentTint)', color: 'var(--accent)', fontWeight: 700, cursor: 'pointer' }}>{symbol} ×</button>)}
+      <button onClick={() => openFinder({ kind: 'compare' })} style={{ minHeight: 40, padding: '0 18px', borderRadius: 11, border: '1px solid var(--accent)', background: 'var(--accent)', color: 'var(--accentInk)', fontFamily: FONT_SANS, fontWeight: 800, fontSize: 13, cursor: 'pointer', boxShadow: '0 5px 18px var(--accentShadow)' }}>＋ Compare stocks</button>
     </div>
   </div>
 }

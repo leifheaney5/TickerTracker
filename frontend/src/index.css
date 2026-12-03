@@ -6,7 +6,7 @@
 * { box-sizing: border-box; }
 /* --app-bg is set on :root by App when the theme changes, so the page body
    behind the app matches the active theme (not a hard-coded dark). */
-:root { --app-bg: #0a0b0d; }
+:root { --app-bg: #0b1016; }
 html, body { margin: 0; padding: 0; background: var(--app-bg); overflow-x: hidden; }
 #root { height: 100vh; overflow-x: hidden; display: flex; flex-direction: column; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -14,7 +14,8 @@ html, body { margin: 0; padding: 0; background: var(--app-bg); overflow-x: hidde
 ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .18); }
 ::-webkit-scrollbar-track { background: transparent; }
 input { outline: none; }
-:where(button, a, input, select, textarea):focus-visible { outline: 2px solid #3ddc84; outline-offset: 2px; }
+:where(input[type='checkbox'], input[type='radio'], input[type='range']) { accent-color: var(--accent, #9aa7ff); }
+:where(button, a, input, select, textarea, .treemap-tile):focus-visible { outline: 2px solid var(--accent, #9aa7ff); outline-offset: 2px; }
 @keyframes ttpulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
 @keyframes ttspin { to { transform: rotate(360deg); } }
 /* Loading shimmer — sweeps a soft highlight across skeleton placeholders.
@@ -24,13 +25,14 @@ input { outline: none; }
 
 /* Responsive padding tokens — views use var(--mpad) and var(--gap) */
 :root { --mpad: 22px 26px; --gap: 16px; }
+.header-brand { width: clamp(140px, 17vw, 224px); }
 @media (max-width: 768px) {
   :root { --mpad: 14px 14px; --gap: 12px; }
   .app-footer { min-height: 46px; height: auto !important; padding: 6px 10px !important; }
   .footer-brand-detail, .footer-disclaimer { display: none; }
 }
 @media (max-width: 480px) {
-  .app-footer > span:first-child, .footer-disclaimer { display: none; }
+  .app-footer > div:first-child, .footer-disclaimer { display: none; }
   .app-footer { justify-content: flex-end !important; }
   .stock-track-action { flex-basis: 100%; width: max-content; max-width: 180px; justify-content: center; }
 }

@@ -23,8 +23,8 @@ const OV_COLS: Col[] = [
   { key: 'chg', label: '24H', num: true }, { key: 'cap', label: 'Mkt Cap', num: true },
   { key: 'pe', label: 'P/E', num: true }, { key: 'vol', label: 'Vol', num: true },
   { key: 'sector', label: 'Sector', num: false }, { key: 'industry', label: 'Industry', num: false },
-  { key: 'trend', label: '30D Trend', num: false }, { key: 'buy_target', label: 'Buy target', num: true },
-  { key: 'sell_target', label: 'Sell target', num: true },
+  { key: 'trend', label: '30D Trend', num: false }, { key: 'buy_target', label: 'Buy ≤', num: true },
+  { key: 'sell_target', label: 'Sell ≥', num: true },
 ]
 
 export function AtAGlance({ initialSub = 'overview' }: { initialSub?: Sub }) {
@@ -125,7 +125,7 @@ export function AtAGlance({ initialSub = 'overview' }: { initialSub?: Sub }) {
             <div style={{
               display: 'inline-flex', alignItems: 'center', gap: 6,
               padding: '4px 10px', borderRadius: 20,
-              background: sentiment.mood === 'Bullish' ? 'rgba(61,220,132,.12)' : sentiment.mood === 'Bearish' ? 'rgba(255,93,115,.12)' : 'var(--cardHi)',
+              background: sentiment.mood === 'Bullish' ? 'var(--upTint)' : sentiment.mood === 'Bearish' ? 'var(--downTint)' : 'var(--cardHi)',
               color: sentiment.mood === 'Bullish' ? 'var(--up)' : sentiment.mood === 'Bearish' ? 'var(--down)' : 'var(--tx2)',
               fontFamily: FONT_SANS, fontSize: '12px', fontWeight: 600, alignSelf: 'flex-start',
             }}>
@@ -173,7 +173,7 @@ export function AtAGlance({ initialSub = 'overview' }: { initialSub?: Sub }) {
                       </div>
                     </div>
                     <div style={{ padding: '13px 12px', fontFamily: FONT_MONO, fontSize: '13.5px', fontWeight: 500, color: 'var(--tx)' }}>{live ? money(price(sym)) : <Skeleton inline width={60} height={13} />}</div>
-                    <div style={{ padding: '13px 12px' }}>{live ? <span style={{ fontFamily: FONT_MONO, fontSize: '11.5px', fontWeight: 600, padding: '2px 7px', borderRadius: 6, background: up ? 'rgba(61,220,132,.12)' : 'rgba(255,93,115,.12)', color: up ? 'var(--up)' : 'var(--down)' }}>{pct(c)}</span> : <Skeleton inline width={44} height={16} />}</div>
+                    <div style={{ padding: '13px 12px' }}>{live ? <span style={{ fontFamily: FONT_MONO, fontSize: '11.5px', fontWeight: 600, padding: '2px 7px', borderRadius: 6, background: up ? 'var(--upTint)' : 'var(--downTint)', color: up ? 'var(--up)' : 'var(--down)' }}>{pct(c)}</span> : <Skeleton inline width={44} height={16} />}</div>
                     <div style={{ padding: '13px 12px', fontFamily: FONT_MONO, fontSize: '12.5px', color: 'var(--tx)' }}>{f ? capStr(f.market_cap) : <Skeleton inline width={52} height={12} />}</div>
                     <div style={{ padding: '13px 12px', fontFamily: FONT_MONO, fontSize: '12.5px', color: 'var(--tx2)' }}>{f ? (f.pe ? f.pe : '—') : <Skeleton inline width={34} height={12} />}</div>
                     <div style={{ padding: '13px 12px', fontFamily: FONT_MONO, fontSize: '12.5px', color: 'var(--tx2)' }}>{q ? (q.volume ? volStr(q.volume) : '—') : <Skeleton inline width={44} height={12} />}</div>
