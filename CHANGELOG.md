@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Switched Market Home, Map, and Sectors to a shared exchange-wide U.S. stock feed with a searchable listings directory, cap-weighted map, and explicit quote coverage.
 - Made the home dashboard a market overview with benchmark ETFs, stock breadth, a heatmap, movers, sector snapshots, and headlines. Ticker charts retain their own routes. The populated heatmap resizes with the viewport.
 - Updated the website, install icons, and social previews with the TickerTracker brand assets.
 - Separated the periwinkle interface accent from green and red market direction, and clarified price target labels and alert statuses.

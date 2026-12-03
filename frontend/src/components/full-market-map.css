@@ -1,0 +1,116 @@
+.full-market-map {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.full-market-map-heading,
+.full-market-map-footer,
+.full-market-map-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.full-market-map-heading h2 {
+  margin: 0;
+  color: var(--tx);
+  font-size: 15px;
+}
+
+.full-market-map-heading p,
+.full-market-map-status,
+.full-market-map-detail,
+.full-market-map-footer {
+  margin: 0;
+  color: var(--tx2);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.full-market-map-heading p {
+  margin-top: 3px;
+}
+
+.full-market-map-heading label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  color: var(--tx2);
+  font-size: 12px;
+}
+
+.full-market-map-heading select {
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line2);
+  border-radius: 7px;
+  font: inherit;
+  color: var(--tx);
+  background: var(--panel);
+}
+
+.full-market-map-plot {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  height: clamp(290px, 57vh, 600px);
+  overflow: hidden;
+  border-radius: 6px;
+  background: #101319;
+}
+
+.full-market-map--compact .full-market-map-plot {
+  height: clamp(270px, 45vh, 440px);
+}
+
+.full-market-map-plot canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.full-market-map-detail {
+  overflow-wrap: anywhere;
+}
+
+.full-market-map-scale {
+  width: 88px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.full-market-map-unquoted {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+}
+
+.full-market-map-unquoted i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--line2);
+  border-radius: 2px;
+}
+
+.full-market-map-empty {
+  display: grid;
+  place-items: center;
+  min-height: 210px;
+  margin: 0;
+  padding: 12px;
+  color: var(--tx2);
+  text-align: center;
+  font-size: 13px;
+}

@@ -26,6 +26,53 @@ export interface QuotesResponse {
   market_status: string
 }
 
+export const MARKET_EXCHANGES = [
+  { value: 'NASDAQ', label: 'Nasdaq' },
+  { value: 'NYSE', label: 'NYSE' },
+  { value: 'AMEX', label: 'AMEX' },
+] as const
+
+export type MarketExchange = typeof MARKET_EXCHANGES[number]['value']
+export type MarketSnapshotStatus = 'ready' | 'partial' | 'unavailable' | 'unconfigured'
+
+export interface MarketStock {
+  symbol: string
+  name: string
+  exchange: MarketExchange
+  sector: string
+  industry: string
+  price: number | null
+  change_pct: number | null
+  volume: number | null
+  market_cap: number | null
+}
+
+export interface MarketOverviewResponse {
+  status: MarketSnapshotStatus
+  asOf: string | null
+  sessionDate?: string | null
+  stale?: boolean
+  exchangeCoverage: { exchange: MarketExchange; listed: number; quoted: number; available: boolean }[]
+  breadth: { advancing: number; declining: number; flat: number; total: number; universeSize: number }
+  sectors: { name: string; count: number; quoted: number; marketCap: number | null; changePct: number | null }[]
+  gainers: MarketStock[]
+  losers: MarketStock[]
+  mostActive: MarketStock[]
+  volumeCoverage: number
+}
+
+export interface MarketMapResponse {
+  items: { symbol: string; sector: string; market_cap: number; change_pct: number | null }[]
+  total: number
+}
+
+export interface MarketStocksResponse {
+  items: MarketStock[]
+  total: number
+  page: number
+  limit: number
+}
+
 export interface Bar {
   date: string
   o: number
