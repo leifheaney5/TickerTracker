@@ -5,7 +5,7 @@ import { FONT_SANS } from '../theme/tokens'
 // value, colored by change. Used by the Crypto Map and Market Map.
 
 export interface TreemapItem { sym: string; value: number; chg: number }
-interface Laid extends TreemapItem { x: number; y: number; w: number; h: number }
+export interface TreemapBounds { x: number; y: number; w: number; h: number }
 
 function worst(row: number[], len: number): number {
   const sum = row.reduce((s, v) => s + v, 0)
@@ -14,12 +14,13 @@ function worst(row: number[], len: number): number {
   return Math.max((len * len * mx) / (sum * sum), (sum * sum) / (len * len * mn))
 }
 
-function squarify(items: TreemapItem[], x: number, y: number, w: number, h: number): Laid[] {
-  const sorted = items.slice().sort((a, b) => b.value - a.value)
+export function squarify<T extends { value: number }>(items: T[], x: number, y: number, w: number, h: number): (T & TreemapBounds)[] {
+  if (w <= 0 || h <= 0) return []
+  const sorted = items.filter(({ value }) => Number.isFinite(value) && value > 0).sort((a, b) => b.value - a.value)
   const total = sorted.reduce((s, i) => s + i.value, 0) || 1
   const scale = (w * h) / total
   const vals = sorted.map((i) => i.value * scale)
-  const res: Laid[] = []
+  const res: (T & TreemapBounds)[] = []
   let rx = x, ry = y, rw = w, rh = h, i = 0
   while (i < vals.length) {
     let row: number[] = []

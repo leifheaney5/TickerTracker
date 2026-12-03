@@ -13,8 +13,7 @@
 }
 
 .market-home-heading,
-.market-panel-heading,
-.market-breadth-header {
+.market-panel-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -136,26 +135,6 @@
 
 .market-panel-heading select { max-width: 100%; }
 .market-panel-heading select:disabled { opacity: .55; }
-
-.market-heatmap {
-  min-width: 0;
-  width: 100%;
-  min-height: 220px;
-  border-radius: 7px;
-  background: var(--panel);
-}
-
-.market-heatmap .market-empty { min-height: 265px; }
-
-.market-heatmap-legend {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 7px;
-  color: var(--tx2);
-  font: 500 10.5px 'JetBrains Mono', monospace;
-}
-.market-heatmap-legend span[aria-hidden] { width: 90px; height: 6px; border-radius: 4px; }
 
 .market-breadth {
   display: grid;
@@ -287,3 +266,74 @@
   .market-benchmark { padding: 10px; }
   .market-movers-table th, .market-movers-table td { padding-inline: 4px; }
 }
+.market-scope-controls,
+.market-directory-search,
+.market-directory-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.market-scope-controls select,
+.market-directory-search input,
+.market-directory-search button,
+.market-directory-pagination button {
+  min-height: 36px;
+  max-width: 100%;
+  padding: 7px 11px;
+  border: 1px solid var(--line2);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--tx);
+  font: inherit;
+  font-size: 12px;
+}
+
+.market-directory-search button,
+.market-directory-pagination button { cursor: pointer; }
+.market-directory-pagination button:disabled { cursor: default; opacity: .5; }
+.market-directory-pagination { justify-content: flex-end; }
+
+.market-directory-table-wrap { min-width: 0; overflow-x: auto; }
+.market-directory-table { min-width: 650px; }
+.market-directory [data-direction='up'] { color: var(--up); }
+.market-directory [data-direction='down'] { color: var(--down); }
+
+.market-coverage-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 15px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.market-coverage-list li { font-size: 11px; color: var(--tx2); }
+.market-coverage-list strong { color: var(--tx); }
+
+.market-status-warning {
+  color: var(--warn);
+  font-size: 12px;
+  margin: 0;
+}
+
+.market-sample-heatmap {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 2px;
+}
+
+.market-sample-heatmap a {
+  min-height: 62px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: white;
+  text-decoration: none;
+  font-size: 12px;
+}
+
+.market-sample-heatmap a:hover { text-decoration: underline; }
+.market-sample-heatmap a span { font: 500 11px 'JetBrains Mono', monospace; }

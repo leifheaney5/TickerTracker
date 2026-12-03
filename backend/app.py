@@ -82,7 +82,7 @@ _rl_lock = _threading.Lock()
 _RL_PREFIXES = ("/api/quotes", "/api/history", "/api/fundamentals",
                 "/api/news", "/api/ratings", "/api/crypto", "/api/fng",
                 "/api/search", "/api/earnings", "/api/sentiment", "/api/pulse",
-                "/api/logos", "/api/stream/quotes")
+                "/api/logos", "/api/stream/quotes", "/api/market/")
 
 
 def _client_ip():
@@ -179,6 +179,7 @@ from services.quotes import get_quotes, get_market_status
 from services.history import get_history
 from services.fundamentals import get_fundamentals
 from services.crypto import get_crypto, get_fng, get_crypto_search
+from services import market_overview
 
 
 @app.route("/api/quotes")
@@ -187,6 +188,66 @@ def quotes_route():
     syms = [s for s in syms if valid_symbol(s)][:_MAX_SYMS]
     quotes, source = get_quotes(syms)
     return envelope({"quotes": quotes, "market_status": get_market_status()}, source=source)
+
+
+def _market_exchange():
+    exchange = request.args.get("exchange", "").strip().upper() or None
+    if exchange is not None and exchange not in market_overview.EXCHANGES:
+        raise ValueError("invalid exchange")
+    return exchange
+
+
+def _market_text_filter(name, max_length):
+    value = request.args.get(name, "").strip()
+    if len(value) > max_length:
+        raise ValueError(f"invalid {name}")
+    return value or None
+
+
+def _market_envelope(snapshot, data, exchange):
+    return envelope(
+        data,
+        source="fmp" if snapshot["configured"] else "unavailable",
+        stale=market_overview.is_stale(snapshot, exchange),
+    )
+
+
+@app.route("/api/market/overview")
+def market_overview_route():
+    try:
+        exchange = _market_exchange()
+    except ValueError as exc:
+        return envelope({"error": str(exc)}), 400
+    snapshot = market_overview.get_snapshot()
+    return _market_envelope(snapshot, market_overview.summarize(snapshot, exchange), exchange)
+
+
+@app.route("/api/market/map")
+def market_map_route():
+    try:
+        exchange = _market_exchange()
+        sector = _market_text_filter("sector", 100)
+    except ValueError as exc:
+        return envelope({"error": str(exc)}), 400
+    snapshot = market_overview.get_snapshot()
+    return _market_envelope(snapshot, market_overview.market_map(snapshot, exchange, sector), exchange)
+
+
+@app.route("/api/market/stocks")
+def market_stocks_route():
+    try:
+        exchange = _market_exchange()
+        sector = _market_text_filter("sector", 100)
+        search = _market_text_filter("search", 100)
+        page = int(request.args.get("page", "1"))
+        limit = int(request.args.get("limit", "50"))
+        if not (1 <= page <= 10000 and 1 <= limit <= 100):
+            raise ValueError("invalid pagination")
+    except ValueError:
+        return envelope({"error": "invalid stock filters or pagination"}), 400
+    snapshot = market_overview.get_snapshot()
+    data = market_overview.market_stocks(snapshot, exchange, sector, search, page, limit)
+    return _market_envelope(snapshot, data, exchange)
 
 
 @app.route("/api/history/<sym>")

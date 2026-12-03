@@ -72,6 +72,28 @@ This makes "green CI" a hard gate on `main`, which the deploy then keys off.
   `_ensure_columns()`** or it won't exist in prod and the route will 500.
 - Alembic migrations remain the source of truth for fresh/local databases.
 
+## U.S. market data
+
+Full-market data requires a server-side `FMP_API_KEY` that covers the
+[exchange quote batches](https://site.financialmodelingprep.com/developer/docs/stable/full-exchange-quotes)
+and [Company Screener](https://site.financialmodelingprep.com/developer/docs/stable/search-company-screener)
+under a [public display agreement](https://site.financialmodelingprep.com/pricing-plans?planType=commercial).
+Configure the key on the web service. Until then, Home shows a labeled 26-stock
+sample. The existing ETF benchmark, ticker-detail and alert feeds use their
+current providers.
+
+The overview, heatmap, and stock directory share a two-minute quote snapshot
+and a twelve-hour listings cache. Coverage spans active provider-listed stocks
+on Nasdaq, NYSE, and AMEX, including U.S.-listed foreign issuers. The listings
+exclude ETFs, funds, and OTC. Sector changes use an equal-weight average of
+quoted stocks. The heatmap only sizes stocks with a reported market cap, and
+the searchable directory includes the full set of listings.
+
+After configuration, verify `/api/market/overview` reports coverage for all three
+exchanges and the provider quote timestamp. Check that Home, Map, and Sectors
+show the same universe and that the directory can find listings beyond page one.
+Incomplete feeds and missing quotes carry explicit status and counts.
+
 ## Versioning
 - Bump `VERSION` and `frontend/package.json` version together per release.
 - Keep `CHANGELOG.md` updated. Tag releases (`git tag -a vX.Y.Z`).
