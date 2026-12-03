@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { PriceAlertSettings } from '../api/types'
 import type { usePushSubscription } from '../hooks/usePushSubscription'
 import { FONT_SANS } from '../theme/tokens'
+import { StatusMessage } from './StatusMessage'
 import { Toggle } from './Toggle'
 
 const sectionStyle: CSSProperties = {
@@ -24,7 +25,7 @@ const buttonStyle: CSSProperties = {
 }
 const supportAddress = 'mailto:support@tickertracker.info'
 
-type ChannelStatus = { label: string; detail: string; ready?: boolean }
+type ChannelStatus = { label: string; detail: string; tone?: 'success' | 'warning' }
 
 function DeliveryRow({ name, id, status, action, error }: {
   name: string
@@ -38,9 +39,13 @@ function DeliveryRow({ name, id, status, action, error }: {
       <div style={{ display: 'grid', gap: 3, flex: '1 1 220px', minWidth: 0 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           <span style={nameStyle}>{name}</span>
-          <span style={{ ...detailStyle, fontWeight: 650, color: status.ready ? 'var(--up)' : 'var(--tx2)' }}>{status.label}</span>
+          {status.tone
+            ? <StatusMessage tone={status.tone} style={{ ...detailStyle, fontWeight: 650 }}>{status.label}</StatusMessage>
+            : <span style={{ ...detailStyle, fontWeight: 650 }}>{status.label}</span>}
         </div>
-        <span role={error ? 'alert' : undefined} style={detailStyle}>{status.detail}</span>
+        {error
+          ? <StatusMessage tone="error" announce style={detailStyle}>{status.detail}</StatusMessage>
+          : <span style={detailStyle}>{status.detail}</span>}
       </div>
       {action}
     </div>
@@ -53,30 +58,30 @@ export function NotificationDelivery({ settings, emailVerified, push }: {
   push: ReturnType<typeof usePushSubscription>
 }) {
   const checking = { label: 'Checking…', detail: 'Getting delivery status.' }
-  const missing = { label: 'Status unavailable', detail: 'Refresh Settings to check this channel again.' }
+  const missing = { label: 'Status unavailable', detail: 'Refresh Settings to check this channel again.', tone: 'warning' as const }
   const email: ChannelStatus = !emailVerified
-    ? { label: 'Verify your email', detail: 'Open the verification email for your account to use this channel.' }
+    ? { label: 'Verify your email', detail: 'Open the verification email for your account to use this channel.', tone: 'warning' }
     : settings == null ? (settings === undefined ? checking : missing)
     : !settings.email_available
       ? { label: 'Plan eligibility required', detail: 'Check your plan for email alerts.' }
       : settings.email_delivery_ready === false
-        ? { label: 'Setup needed', detail: 'Ask Ticker Tracker support to enable delivery to your verified email.' }
+        ? { label: 'Setup needed', detail: 'Ask Ticker Tracker support to enable delivery to your verified email.', tone: 'warning' }
         : settings.email_delivery_ready
-          ? { label: 'Connected', detail: 'Choose Email on an alert to use the verified address on your account.', ready: true }
+          ? { label: 'Connected', detail: 'Choose Email on an alert to use the verified address on your account.', tone: 'success' }
           : { label: 'Email verified', detail: 'Your account can select email for alerts.' }
   const discord: ChannelStatus = settings == null ? (settings === undefined ? checking : missing)
     : settings.discord_available
-      ? { label: 'Connected', detail: 'Choose Discord on an alert to use the channel linked to this account.', ready: true }
-      : { label: 'Setup needed', detail: 'Ask Ticker Tracker support to link a Discord channel to this account.' }
+      ? { label: 'Connected', detail: 'Choose Discord on an alert to use the channel linked to this account.', tone: 'success' }
+      : { label: 'Setup needed', detail: 'Ask Ticker Tracker support to link a Discord channel to this account.', tone: 'warning' }
   const browser: ChannelStatus = !push.isSupported
     ? { label: 'Unavailable', detail: 'Open Ticker Tracker in a browser that supports push notifications.' }
     : push.permissionState === 'denied'
-      ? { label: 'Permission blocked', detail: 'Allow notifications in your browser’s site settings, then return here.' }
+      ? { label: 'Permission blocked', detail: 'Allow notifications in your browser’s site settings, then return here.', tone: 'warning' }
       : push.isLoading ? checking
       : !push.isConfigured
-        ? { label: push.error ? 'Status unavailable' : 'Setup needed', detail: push.error || 'Browser delivery is unavailable on this server.' }
+        ? { label: push.error ? 'Status unavailable' : 'Setup needed', detail: push.error || 'Browser delivery is unavailable on this server.', tone: 'warning' }
         : push.isSubscribed
-          ? { label: 'Connected on this device', detail: push.error || 'This browser can receive alerts that select Browser.', ready: true }
+          ? { label: 'Connected on this device', detail: push.error || 'This browser can receive alerts that select Browser.', tone: 'success' }
           : { label: 'Enable on this device', detail: push.error || 'Allow notifications here to receive alerts in this browser.' }
   const browserCanToggle = push.isSupported && !push.isLoading &&
     (push.isConfigured || push.isSubscribed) && push.permissionState !== 'denied'
@@ -163,7 +168,7 @@ export function DigestSchedules({ daily, weekly, isPro, emailVerified, onToggle,
           {isPro && <div data-testid={`${key}-toggle`}><Toggle label={name} on={on} onClick={() => onToggle(key, !on)} /></div>}
         </div>
       ))}
-      {isPro && !emailVerified && <p style={{ ...detailStyle, margin: '0 0 10px' }}>Verify your email to receive digests.</p>}
+      {isPro && !emailVerified && <p style={{ margin: '0 0 10px' }}><StatusMessage tone="warning" style={detailStyle}>Verify your email to receive digests.</StatusMessage></p>}
       {!isPro && <div style={{ ...rowStyle, justifyContent: 'flex-start' }}>
         <button type="button" onClick={onUpgrade} data-testid="digest-upgrade" style={buttonStyle}>Upgrade for digests</button>
       </div>}

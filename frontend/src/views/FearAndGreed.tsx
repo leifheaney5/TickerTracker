@@ -183,7 +183,7 @@ export function FearAndGreed() {
               padding: '11px 22px',
               borderRadius: 10,
               background: 'var(--accent)',
-              color: '#0a0b0d',
+              color: 'var(--accentInk)',
               border: 'none',
               cursor: 'pointer',
               fontFamily: FONT_SANS,

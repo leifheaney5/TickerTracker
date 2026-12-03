@@ -9,7 +9,7 @@
 
 import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { useStore, registerNavigate, applyFromUrl } from './state/store'
+import { useStore, registerNavigate, applyFromUrl, type View } from './state/store'
 import { viewForPath, tickerForPath, pathForView } from './routes'
 
 export function RouterBridge() {
@@ -24,26 +24,28 @@ export function RouterBridge() {
 
   // URL → store on every path change.
   useEffect(() => {
-    const path = location.pathname
-    const setView = useStore.getState().setView
-    const setSelected = useStore.getState().setSelected
+    const { pathname: path, search, hash } = location
+    const { selected, setView, setSelected } = useStore.getState()
 
     const ticker = tickerForPath(path)
     if (ticker) {
-      applyFromUrl(() => { setSelected(ticker); setView('dashboard') })
+      applyFromUrl(() => {
+        if (ticker !== selected) setSelected(ticker)
+        setView('dashboard')
+      })
       return
     }
 
     const view = viewForPath(path)
     if (view) {
-      applyFromUrl(() => setView(view as never))
+      applyFromUrl(() => setView(view as View))
       return
     }
 
-    // Unknown path (incl. '/'): redirect to the dashboard route. ('/s/:token' is
-    // handled by a separate <Route> in main.tsx and never reaches this bridge.)
-    navigate(pathForView('dashboard'), { replace: true })
-  }, [location.pathname, navigate])
+    // Shared watchlists have their own route outside the app shell.
+    if (/^\/s\/[^/]+\/?$/.test(path)) return
+    navigate({ pathname: pathForView('market'), search, hash }, { replace: true })
+  }, [location, navigate])
 
   return null
 }

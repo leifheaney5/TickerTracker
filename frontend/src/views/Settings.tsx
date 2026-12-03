@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useStore, isAuthed } from '../state/store'
 import { FONT_SANS } from '../theme/tokens'
+import { StatusMessage } from '../components/StatusMessage'
 import { Toggle } from '../components/Toggle'
 import { WatchlistMoverControls } from '../components/PriceAlertControls'
 import { DigestSchedules, NotificationDelivery } from '../components/NotificationSettings'
@@ -115,14 +116,14 @@ export function Settings() {
               {authed && currentUser ? currentUser.email : 'jordan.doe@email.com'}
             </span>
             {authed && currentUser && (
-              <span style={{ fontSize: '11.5px', fontWeight: 600, color: currentUser.email_verified ? 'var(--up)' : 'var(--warn)' }}>
-                {currentUser.email_verified ? '✓ Email verified' : '⚠ Email not verified'}
-              </span>
+              <StatusMessage tone={currentUser.email_verified ? 'success' : 'warning'} style={{ fontSize: '11.5px', fontWeight: 600 }}>
+                {currentUser.email_verified ? 'Email verified' : 'Email not verified'}
+              </StatusMessage>
             )}
           </div>
           <div style={{ flex: 1 }} />
           {billing && (
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 20, background: billing.is_pro ? 'rgba(61,220,132,.1)' : 'var(--cardHi)', fontSize: '12px', fontWeight: 600, color: billing.is_pro ? 'var(--accent)' : 'var(--tx2)' }}>{billing.is_pro ? '◆ Pro plan' : 'Free plan'}</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 20, background: billing.is_pro ? 'var(--accentTint)' : 'var(--cardHi)', fontSize: '12px', fontWeight: 600, color: billing.is_pro ? 'var(--accent)' : 'var(--tx2)' }}>{billing.is_pro ? '◆ Pro plan' : 'Free plan'}</span>
           )}
         </div>
 
@@ -130,7 +131,7 @@ export function Settings() {
           <div id="plan-billing" style={{ ...card, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--tx)' }}>Plan &amp; Billing</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 11px', borderRadius: 20, background: billing.is_pro ? 'rgba(61,220,132,.12)' : 'var(--cardHi)', fontSize: '12px', fontWeight: 700, color: billing.is_pro ? 'var(--accent)' : 'var(--tx2)' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 11px', borderRadius: 20, background: billing.is_pro ? 'var(--accentTint)' : 'var(--cardHi)', fontSize: '12px', fontWeight: 700, color: billing.is_pro ? 'var(--accent)' : 'var(--tx2)' }}>
                 {billing.is_pro ? '◆ Pro' : 'Free'}
               </span>
             </div>
@@ -157,10 +158,10 @@ export function Settings() {
           <span style={{ fontSize: '12px', color: 'var(--tx3)', lineHeight: 1.55 }}>Your portfolio value is calculated from holdings synced via a connected brokerage — Ticker Tracker never moves your money. Connect an account to track real balances.</span>
           {settings.broker_connected ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 13, padding: '13px 15px', borderRadius: 12, background: 'var(--bg)', border: '1px solid var(--line)' }}>
-              <div style={{ width: 38, height: 38, borderRadius: 10, background: 'rgba(61,220,132,.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent)', fontSize: '17px', fontWeight: 800, flex: '0 0 auto' }}>↗</div>
+              <div style={{ width: 38, height: 38, borderRadius: 10, background: 'var(--accentTint)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--accent)', fontSize: '17px', fontWeight: 800, flex: '0 0 auto' }}>↗</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 }}>
                 <span style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--tx)' }}>{settings.broker_name || 'Connected brokerage'}</span>
-                <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--up)' }}>● Connected · {holdings.length} holdings synced</span>
+                <StatusMessage tone="success" style={{ fontSize: '11.5px', fontWeight: 600 }}>Connected · {holdings.length} holdings synced</StatusMessage>
               </div>
               <button onClick={() => updateSettings({ broker_connected: false, broker_name: '' })} style={{ height: 34, padding: '0 14px', borderRadius: 9, border: '1px solid var(--line2)', background: 'transparent', color: 'var(--tx2)', fontFamily: FONT_SANS, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}>Disconnect</button>
             </div>
@@ -268,7 +269,7 @@ export function Settings() {
                   </button>
                 </div>
                 {twoFactor.error && (
-                  <span style={{ fontSize: '12px', color: 'var(--down)' }}>{twoFactor.error}</span>
+                  <StatusMessage tone="error" announce style={{ fontSize: '12px' }}>{twoFactor.error}</StatusMessage>
                 )}
               </div>
             )}
@@ -318,16 +319,17 @@ export function Settings() {
                     onChange={e => twoFactor.setConfirmCode(e.target.value)}
                   />
                   <button
+                    aria-label="Disable two-factor authentication"
                     data-testid="2fa-disable-confirm"
                     onClick={twoFactor.confirmDisable}
                     disabled={twoFactor.busy || !twoFactor.confirmCode}
-                    style={{ height: 40, padding: '0 18px', borderRadius: 9, border: '1px solid var(--down)', background: 'transparent', color: 'var(--down)', fontFamily: FONT_SANS, fontSize: '13px', fontWeight: 700, cursor: 'pointer', opacity: (twoFactor.busy || !twoFactor.confirmCode) ? 0.6 : 1 }}
+                    style={{ height: 40, padding: '0 18px', borderRadius: 9, border: '1px solid var(--danger)', background: 'transparent', color: 'var(--danger)', fontFamily: FONT_SANS, fontSize: '13px', fontWeight: 700, cursor: 'pointer', opacity: (twoFactor.busy || !twoFactor.confirmCode) ? 0.6 : 1 }}
                   >
                     Disable
                   </button>
                 </div>
                 {twoFactor.error && (
-                  <span style={{ fontSize: '12px', color: 'var(--down)' }}>{twoFactor.error}</span>
+                  <StatusMessage tone="error" announce style={{ fontSize: '12px' }}>{twoFactor.error}</StatusMessage>
                 )}
               </div>
             )}
@@ -358,10 +360,10 @@ export function Settings() {
               )}
             </div>
             {passkey.error && (
-              <span style={{ fontSize: '12px', color: 'var(--down)' }}>{passkey.error}</span>
+              <StatusMessage tone="error" announce style={{ fontSize: '12px' }}>{passkey.error}</StatusMessage>
             )}
             {passkey.success && (
-              <span style={{ fontSize: '12px', color: 'var(--up)' }}>{passkey.success}</span>
+              <StatusMessage tone="success" announce style={{ fontSize: '12px' }}>{passkey.success}</StatusMessage>
             )}
           </div>
         </div>

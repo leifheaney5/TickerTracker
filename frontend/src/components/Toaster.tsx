@@ -9,14 +9,14 @@ const KIND_STYLE: Record<Toast['kind'], React.CSSProperties> = {
     color: 'var(--tx)',
   },
   success: {
-    background: 'rgba(61,220,132,.15)',
-    border: '1px solid var(--up)',
-    color: 'var(--up)',
+    background: 'var(--card)',
+    border: '1px solid var(--line2)',
+    color: 'var(--tx)',
   },
   alert: {
-    background: 'rgba(255,170,0,.12)',
-    border: '1px solid rgba(255,170,0,.7)',
-    color: '#ffaa00',
+    background: 'var(--card)',
+    border: '1px solid var(--warn)',
+    color: 'var(--warn)',
   },
 }
 
@@ -37,6 +37,7 @@ function ToastItem({ toast }: { toast: Toast }) {
         animation: 'tt-toast-in 0.2s ease',
       }}
     >
+      {toast.kind !== 'info' && <span aria-hidden="true">{toast.kind === 'success' ? '✓' : '!'}</span>}
       <span style={{ flex: 1 }}>{toast.message}</span>
       <button
         onClick={() => dismissToast(toast.id)}

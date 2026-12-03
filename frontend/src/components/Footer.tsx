@@ -2,6 +2,7 @@
 // that open modal overlays (matching the ShortcutsHelp / AuthScreen pattern).
 
 import { useState } from 'react'
+import { BrandImage } from './BrandImage'
 import { FONT_SANS } from '../theme/tokens'
 
 const SUPPORT_EMAIL = 'support@tickertracker.info'
@@ -138,11 +139,12 @@ export function Footer() {
           fontFamily: FONT_SANS, fontSize: '12px', color: 'var(--tx3)',
         }}
       >
-        <span style={{ whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 9 }}>
-          © {YEAR} Ticker Tracker™
+        <div style={{ whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 9 }}>
+          <span>© {YEAR}</span>
+          <BrandImage variant="wordmark" width={96} alt="Ticker Tracker" />
           <span style={{ color: 'var(--line2)' }}>·</span>
           <span className="footer-brand-detail" style={{ color: 'var(--tx2)', fontWeight: 600 }}>Signal, not noise.</span>
-        </span>
+        </div>
         <span style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
           <button style={linkStyle} onClick={() => setOpen('help')}>Help</button>
           <button style={{ ...linkStyle, height: 28, padding: '0 12px', border: '1px solid var(--accent)', borderRadius: 8, color: 'var(--accent)', fontWeight: 700, whiteSpace: 'nowrap' }} onClick={() => setOpen('contact')}>Contact us</button>

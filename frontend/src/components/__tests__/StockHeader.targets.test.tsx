@@ -24,7 +24,7 @@ describe('StockHeader targets', () => {
   it('offers an untracked ticker one honest combined action without an editor', () => {
     render(<StockHeader />)
     expect(screen.getByRole('button', { name: 'Track and set targets' })).toBeInTheDocument()
-    expect(screen.queryByLabelText('Buy target')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Buy at or below')).not.toBeInTheDocument()
     expect(screen.queryByTestId('stock-header-add-alert')).not.toBeInTheDocument()
   })
 
@@ -33,8 +33,8 @@ describe('StockHeader targets', () => {
     useStore.setState({ watchlist: [trackedItem] })
     render(<StockHeader />)
     await user.click(screen.getByRole('button', { name: 'Edit buy and sell targets' }))
-    expect(screen.getByLabelText('Buy target')).toHaveValue(185)
-    expect(screen.getByLabelText('Sell target')).toHaveValue(240)
+    expect(screen.getByLabelText('Buy at or below')).toHaveValue(185)
+    expect(screen.getByLabelText('Sell at or above')).toHaveValue(240)
   })
 
   it('links a signed-in user directly to a prefilled alert for the watched ticker', () => {

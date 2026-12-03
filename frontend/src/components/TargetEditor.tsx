@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { FONT_MONO, FONT_SANS } from '../theme/tokens'
 import { money } from '../lib/format'
-import { targetDistancePct, targetReached, type TargetSide } from '../lib/targets'
+import { targetDistancePct, targetReached } from '../lib/targets'
 import { TargetAlertControls } from './PriceAlertControls'
+import { StatusIcon, StatusMessage } from './StatusMessage'
 import type { WatchlistItem } from '../api/types'
 
 export interface TargetValues {
@@ -77,26 +78,26 @@ export function TargetEditor({ buyTarget, sellTarget, onSave, onCancel, symbol, 
       {symbol && <span style={{ color: 'var(--tx2)', fontSize: '11.5px', fontWeight: 700 }}>{symbol} targets</span>}
       <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, color: 'var(--tx2)', fontFamily: FONT_SANS, fontSize: '11px' }}>
-          Buy target
+          Buy at or below
           <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <span aria-hidden="true" style={{ color: 'var(--tx3)' }}>$</span>
-            <input aria-label="Buy target" type="number" min="0" step="any" inputMode="decimal" value={buy} onChange={(e) => setBuy(e.target.value)} style={inputStyle} />
+            <input aria-label="Buy at or below" type="number" min="0" step="any" inputMode="decimal" value={buy} onChange={(e) => setBuy(e.target.value)} style={inputStyle} />
             <button type="button" aria-label="Clear buy target" onClick={() => setBuy('')} style={{ border: 0, background: 'transparent', color: 'var(--tx3)', cursor: 'pointer', padding: 4 }}>×</button>
           </span>
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, color: 'var(--tx2)', fontFamily: FONT_SANS, fontSize: '11px' }}>
-          Sell target
+          Sell at or above
           <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <span aria-hidden="true" style={{ color: 'var(--tx3)' }}>$</span>
-            <input aria-label="Sell target" type="number" min="0" step="any" inputMode="decimal" value={sell} onChange={(e) => setSell(e.target.value)} style={inputStyle} />
+            <input aria-label="Sell at or above" type="number" min="0" step="any" inputMode="decimal" value={sell} onChange={(e) => setSell(e.target.value)} style={inputStyle} />
             <button type="button" aria-label="Clear sell target" onClick={() => setSell('')} style={{ border: 0, background: 'transparent', color: 'var(--tx3)', cursor: 'pointer', padding: 4 }}>×</button>
           </span>
         </label>
       </div>
       {parseTarget(buy) != null && parseTarget(sell) != null && Number(buy) > 0 && Number(sell) > 0 && Number(buy) > Number(sell) && (
-        <span style={{ color: 'var(--tx2)', fontSize: '11px' }}>Buy is above sell. You can still save these targets.</span>
+        <StatusMessage tone="warning" style={{ fontSize: '11px' }}>Buy is above sell. You can still save these targets.</StatusMessage>
       )}
-      {error && <span role="alert" style={{ color: 'var(--down)', fontSize: '11px' }}>{error}</span>}
+      {error && <StatusMessage tone="error" announce style={{ fontSize: '11px' }}>{error}</StatusMessage>}
       <div style={{ display: 'flex', gap: 7, justifyContent: 'flex-end' }}>
         <button type="button" aria-label="Cancel target editing" onClick={onCancel} disabled={saving} style={{ height: 30, padding: '0 11px', borderRadius: 7, border: '1px solid var(--line2)', background: 'transparent', color: 'var(--tx2)', fontFamily: FONT_SANS, cursor: 'pointer' }}>Cancel</button>
         <button type="button" aria-label="Save targets" onClick={save} disabled={saving} style={{ height: 30, padding: '0 11px', borderRadius: 7, border: 'none', background: 'var(--accent)', color: 'var(--accentInk)', fontWeight: 700, fontFamily: FONT_SANS, cursor: 'pointer' }}>{saving ? 'Saving…' : 'Save'}</button>
@@ -127,26 +128,22 @@ interface SummaryProps {
   compact?: boolean
 }
 
-function targetLine(label: 'Buy' | 'Sell', target: number, price: number | null | undefined, side: TargetSide) {
-  if (targetReached(price, target, side)) return `${label} ${money(target)} · ✓ Reached`
-  const distance = targetDistancePct(price, target, side)
-  return `${label} ${money(target)}${distance == null ? '' : ` · ${distance.toFixed(1)}% away`}`
-}
-
 export function TargetSummary({ buyTarget, sellTarget, price, compact = false }: SummaryProps) {
-  const rows = [
-    buyTarget > 0 ? { side: 'buy' as const, text: targetLine('Buy', buyTarget, price, 'buy') } : null,
-    sellTarget > 0 ? { side: 'sell' as const, text: targetLine('Sell', sellTarget, price, 'sell') } : null,
-  ].filter((row): row is { side: TargetSide; text: string } => row != null)
+  const rows = ([
+    { side: 'buy', target: buyTarget, fullLabel: 'Buy at or below', shortLabel: 'Buy ≤' },
+    { side: 'sell', target: sellTarget, fullLabel: 'Sell at or above', shortLabel: 'Sell ≥' },
+  ] as const).filter(({ target }) => target > 0)
 
   if (!rows.length) return null
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 2 : 4, minWidth: 0 }}>
       {rows.map((row) => {
-        const reached = row.text.includes('Reached')
+        const reached = targetReached(price, row.target, row.side)
+        const distance = targetDistancePct(price, row.target, row.side)
         return (
-          <span key={row.side} style={{ fontFamily: FONT_MONO, fontSize: compact ? '10.5px' : '12px', color: reached ? 'var(--accent)' : 'var(--tx2)', fontWeight: reached ? 700 : 500, whiteSpace: 'nowrap' }}>
-            {row.text}
+          <span key={row.side} style={{ fontFamily: FONT_MONO, fontSize: compact ? '10.5px' : '12px', color: reached ? 'var(--tx)' : 'var(--tx2)', fontWeight: reached ? 700 : 500, whiteSpace: 'nowrap' }}>
+            {compact ? row.shortLabel : row.fullLabel} {money(row.target)}
+            {reached ? <> · <StatusIcon tone="success" />Reached</> : distance == null ? null : ` · ${distance.toFixed(1)}% away`}
           </span>
         )
       })}

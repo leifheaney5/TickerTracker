@@ -11,7 +11,7 @@ import type {
 } from '../api/types'
 import { UNIVERSE, DEFAULT_WATCH } from '../data/universe'
 import { reorderLists, moveItem, reorderWithinList, flattenActive } from './watchlistReducers'
-import { initialViewForLocation, pathForView } from '../routes'
+import { DEFAULT_TICKER, initialViewForLocation, pathForView, tickerForPath } from '../routes'
 import { detectAlertCrossings } from '../lib/alertDetect'
 import { useToastStore } from './toastStore'
 import { money } from '../lib/format'
@@ -190,9 +190,11 @@ interface StoreState {
   watchSymbols: () => string[]
 }
 
+const initialPath = typeof window === 'undefined' ? '/' : window.location.pathname
+
 export const useStore = create<StoreState>((set, get) => ({
-  view: initialViewForLocation(typeof window === 'undefined' ? '/dashboard' : window.location.pathname) as View,
-  selected: 'NVDA',
+  view: initialViewForLocation(initialPath) as View,
+  selected: tickerForPath(initialPath) ?? DEFAULT_TICKER,
   timeframe: '3M',
   chartType: 'candles',
   group: 'All',
@@ -280,15 +282,16 @@ export const useStore = create<StoreState>((set, get) => ({
   },
 
   setView: (v) => {
+    if (get().view === v) return
     set({ view: v })
-    if (!_syncingFromUrl && _navigate) _navigate(pathForView(v))
+    if (!_syncingFromUrl && _navigate) _navigate(pathForView(v, get().selected))
   },
   setSelected: (s) => {
     set({ selected: s, hover: null, compare: [] })
-    // Selecting a ticker navigates to its dedicated page + the dashboard view.
+    // Selecting a ticker opens its dedicated chart page.
     if (!_syncingFromUrl && _navigate) {
       set({ view: 'dashboard' })
-      _navigate(`/ticker/${encodeURIComponent(s)}`)
+      _navigate(pathForView('dashboard', s))
     }
   },
   setTimeframe: (tf) => set({ timeframe: tf, hover: null }),

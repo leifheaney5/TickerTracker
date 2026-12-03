@@ -59,7 +59,7 @@ export function StarterPicker() {
                 transition: 'opacity 0.15s',
               }}
             >
-              <span style={{ fontSize: '13px', fontWeight: 700, color: isDone ? 'var(--up)' : 'var(--tx)', fontFamily: FONT_SANS }}>
+              <span style={{ fontSize: '13px', fontWeight: 700, color: isDone ? 'var(--tx2)' : 'var(--tx)', fontFamily: FONT_SANS }}>
                 {isDone ? 'Added!' : isLoading ? 'Adding…' : list.label}
               </span>
               <span style={{ fontSize: '11px', color: 'var(--tx3)', fontFamily: FONT_MONO, letterSpacing: '.01em' }}>
