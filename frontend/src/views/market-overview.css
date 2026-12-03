@@ -110,6 +110,7 @@
 .market-panel {
   padding: 14px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 12px;
 }
@@ -137,6 +138,7 @@
 .market-panel-heading select:disabled { opacity: .55; }
 
 .market-heatmap {
+  min-width: 0;
   width: 100%;
   min-height: 220px;
   border-radius: 7px;

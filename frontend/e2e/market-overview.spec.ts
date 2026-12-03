@@ -85,6 +85,20 @@ test.describe('Market home', () => {
     await expect(page.getByRole('heading', { name: 'Market Overview' })).toBeVisible()
   })
 
+  test('shrinks the populated heatmap when the viewport narrows', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await mockBootstrap(page)
+    await new MarketOverviewPage(page).gotoOverview()
+    const heatmap = page.getByTestId('treemap-svg')
+    await expect(heatmap).toBeVisible()
+    await expect.poll(async () => (await heatmap.boundingBox())?.width ?? 0).toBeGreaterThan(600)
+
+    await page.setViewportSize({ width: 390, height: 820 })
+    await expect.poll(async () => (await heatmap.boundingBox())?.width ?? Infinity).toBeLessThan(390)
+    await expect.poll(() => page.getByTestId('market-home').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    await expect(page.getByTestId('treemap-tile-AAPL')).toBeVisible()
+  })
+
   test('keeps unavailable quote data blank', async ({ page }) => {
     await mockBootstrap(page, false)
     await new MarketOverviewPage(page).gotoOverview()
