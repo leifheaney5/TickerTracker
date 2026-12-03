@@ -32,7 +32,7 @@ function groupTabStyle(active: boolean): React.CSSProperties {
     padding: '6px 12px', borderRadius: '8px', cursor: 'pointer', fontFamily: FONT_SANS,
     fontSize: '12px', whiteSpace: 'nowrap', flex: '0 0 auto',
     border: active ? '1px solid transparent' : '1px solid var(--line)',
-    background: active ? 'var(--accent,#3ddc84)' : 'transparent',
+    background: active ? 'var(--accent)' : 'transparent',
     color: active ? 'var(--accentInk)' : 'var(--tx2)',
     fontWeight: active ? 700 : 500,
   }
@@ -202,7 +202,7 @@ export function Watchlist() {
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
                         {live
-                          ? <span style={{ fontSize: '11.5px', fontWeight: 600, fontFamily: FONT_MONO, padding: '2px 7px', borderRadius: 6, background: up ? 'rgba(61,220,132,.12)' : 'rgba(255,93,115,.12)', color: up ? 'var(--up)' : 'var(--down)' }}>{pct(c)}</span>
+                          ? <span style={{ fontSize: '11.5px', fontWeight: 600, fontFamily: FONT_MONO, padding: '2px 7px', borderRadius: 6, background: up ? 'var(--upTint)' : 'var(--downTint)', color: up ? 'var(--up)' : 'var(--down)' }}>{pct(c)}</span>
                           : <Skeleton width={46} height={18} />}
                         <Sparkline symbol={sym} />
                       </div>
@@ -233,11 +233,11 @@ export function Watchlist() {
                   <input
                     value={addBuyTarget}
                     onChange={(e) => setAddBuyTarget(e.target.value)}
-                    placeholder="Buy target (optional)"
-                    aria-label="Buy target"
+                    placeholder="Buy at or below (optional)"
+                    aria-label="Buy at or below"
                     style={{ height: 34, padding: '0 11px', borderRadius: 8, border: '1px solid var(--line2)', background: 'var(--bg)', color: 'var(--tx)', fontFamily: FONT_MONO, fontSize: '13px' }}
                   />
-                  <input value={addSellTarget} onChange={(e) => setAddSellTarget(e.target.value)} placeholder="Sell target (optional)" aria-label="Sell target" style={{ height: 34, padding: '0 11px', borderRadius: 8, border: '1px solid var(--line2)', background: 'var(--bg)', color: 'var(--tx)', fontFamily: FONT_MONO, fontSize: '13px' }} />
+                  <input value={addSellTarget} onChange={(e) => setAddSellTarget(e.target.value)} placeholder="Sell at or above (optional)" aria-label="Sell at or above" style={{ height: 34, padding: '0 11px', borderRadius: 8, border: '1px solid var(--line2)', background: 'var(--bg)', color: 'var(--tx)', fontFamily: FONT_MONO, fontSize: '13px' }} />
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button onClick={submitAdd} style={{ flex: 1, height: 34, borderRadius: 8, border: 'none', background: 'var(--accent)', color: 'var(--accentInk)', fontFamily: FONT_SANS, fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}>Add</button>
                     <button onClick={() => setShowAdd(false)} style={{ height: 34, padding: '0 14px', borderRadius: 8, border: '1px solid var(--line2)', background: 'transparent', color: 'var(--tx2)', fontFamily: FONT_SANS, fontSize: '12.5px', cursor: 'pointer' }}>Cancel</button>
@@ -246,7 +246,7 @@ export function Watchlist() {
               ) : (
                 <button
                   onClick={() => requireAuth(() => openTickerFinder({ kind: 'track' }))}
-                  style={{ width: '100%', height: 42, borderRadius: 11, border: 'none', background: 'var(--accent)', color: 'var(--accentInk)', fontFamily: FONT_SANS, fontWeight: 700, fontSize: '13.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: '0 4px 14px rgba(61,220,132,.2)' }}
+                  style={{ width: '100%', height: 42, borderRadius: 11, border: 'none', background: 'var(--accent)', color: 'var(--accentInk)', fontFamily: FONT_SANS, fontWeight: 700, fontSize: '13.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: '0 4px 14px var(--accentShadow)' }}
                 >
                   <span style={{ fontSize: '17px', lineHeight: 1, marginTop: -1 }}>+</span>Add ticker
                 </button>
@@ -341,7 +341,7 @@ export function Watchlist() {
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
                   {live
-                    ? <span style={{ fontSize: '11.5px', fontWeight: 600, fontFamily: FONT_MONO, padding: '2px 7px', borderRadius: 6, background: up ? 'rgba(61,220,132,.12)' : 'rgba(255,93,115,.12)', color: up ? 'var(--up)' : 'var(--down)' }}>{pct(c)}</span>
+                    ? <span style={{ fontSize: '11.5px', fontWeight: 600, fontFamily: FONT_MONO, padding: '2px 7px', borderRadius: 6, background: up ? 'var(--upTint)' : 'var(--downTint)', color: up ? 'var(--up)' : 'var(--down)' }}>{pct(c)}</span>
                     : <Skeleton width={46} height={18} />}
                   <Sparkline symbol={sym} />
                 </div>
@@ -374,11 +374,11 @@ export function Watchlist() {
             <input
               value={addBuyTarget}
               onChange={(e) => setAddBuyTarget(e.target.value)}
-              placeholder="Buy target (optional)"
-              aria-label="Buy target"
+              placeholder="Buy at or below (optional)"
+              aria-label="Buy at or below"
               style={{ height: 34, padding: '0 11px', borderRadius: 8, border: '1px solid var(--line2)', background: 'var(--bg)', color: 'var(--tx)', fontFamily: FONT_MONO, fontSize: '13px' }}
             />
-            <input value={addSellTarget} onChange={(e) => setAddSellTarget(e.target.value)} placeholder="Sell target (optional)" aria-label="Sell target" style={{ height: 34, padding: '0 11px', borderRadius: 8, border: '1px solid var(--line2)', background: 'var(--bg)', color: 'var(--tx)', fontFamily: FONT_MONO, fontSize: '13px' }} />
+            <input value={addSellTarget} onChange={(e) => setAddSellTarget(e.target.value)} placeholder="Sell at or above (optional)" aria-label="Sell at or above" style={{ height: 34, padding: '0 11px', borderRadius: 8, border: '1px solid var(--line2)', background: 'var(--bg)', color: 'var(--tx)', fontFamily: FONT_MONO, fontSize: '13px' }} />
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={submitAdd} style={{ flex: 1, height: 34, borderRadius: 8, border: 'none', background: 'var(--accent)', color: 'var(--accentInk)', fontFamily: FONT_SANS, fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}>Add</button>
               <button onClick={() => setShowAdd(false)} style={{ height: 34, padding: '0 14px', borderRadius: 8, border: '1px solid var(--line2)', background: 'transparent', color: 'var(--tx2)', fontFamily: FONT_SANS, fontSize: '12.5px', cursor: 'pointer' }}>Cancel</button>
@@ -387,7 +387,7 @@ export function Watchlist() {
         ) : (
           <button
             onClick={() => requireAuth(() => openTickerFinder({ kind: 'track' }))}
-            style={{ width: '100%', height: 42, borderRadius: 11, border: 'none', background: 'var(--accent)', color: 'var(--accentInk)', fontFamily: FONT_SANS, fontWeight: 700, fontSize: '13.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: '0 4px 14px rgba(61,220,132,.2)' }}
+            style={{ width: '100%', height: 42, borderRadius: 11, border: 'none', background: 'var(--accent)', color: 'var(--accentInk)', fontFamily: FONT_SANS, fontWeight: 700, fontSize: '13.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: '0 4px 14px var(--accentShadow)' }}
           >
             <span style={{ fontSize: '17px', lineHeight: 1, marginTop: -1 }}>+</span>Add ticker
           </button>

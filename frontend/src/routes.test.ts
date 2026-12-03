@@ -14,11 +14,15 @@ describe('routes', () => {
     expect(pathForView('nonsense')).toBe('/dashboard')
   })
 
-  it('selects a known initial route before the first render', () => {
+  it('resolves Home, the market alias, and ticker charts before the first render', () => {
+    expect(initialViewForLocation('/')).toBe('market')
+    expect(initialViewForLocation('/dashboard')).toBe('market')
     expect(initialViewForLocation('/market')).toBe('market')
+    expect(pathForView('dashboard', 'BRK.B')).toBe('/ticker/BRK.B')
+    expect(pathForView('market')).toBe('/dashboard')
     expect(initialViewForLocation('/crypto')).toBe('crypto')
     expect(initialViewForLocation('/ticker/NVDA')).toBe('dashboard')
-    expect(initialViewForLocation('/unknown')).toBe('dashboard')
+    expect(initialViewForLocation('/unknown')).toBe('market')
   })
 
   it('viewForPath returns null for non-view paths', () => {
@@ -33,6 +37,7 @@ describe('routes', () => {
     expect(tickerForPath('/ticker/BRK.B')).toBe('BRK.B')
     expect(tickerForPath('/ticker/')).toBeNull()
     expect(tickerForPath('/dashboard')).toBeNull()
-    expect(tickerForPath('/ticker/<script>')).toBeNull() // rejects bad chars
+    expect(tickerForPath('/ticker/<script>')).toBeNull()
+    expect(tickerForPath('/ticker/%zz')).toBeNull()
   })
 })

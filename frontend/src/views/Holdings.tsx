@@ -15,7 +15,7 @@ import type { PortfolioPnl, DividendsResponse, BenchmarkResponse, BenchmarkIndex
 // 1095-1180). Connected: summary cards, allocation donut, positions table,
 // dividends panel, and benchmark overlay. Disconnected: a "connect in
 // Settings" empty state. Values masked when hide_balances is on.
-const DONUT_COLORS = ['#3ddc84', ...COMPARE_COLORS, '#ffb347', '#5b9cff', '#e9ebee']
+const DONUT_COLORS = ['#dce6f7', ...COMPARE_COLORS, '#ffb347', '#5b9cff', '#e9ebee']
 const ALLOCATION_MODES: AllocationMode[] = ['Position', 'Sector', 'Asset Class']
 const BENCHMARK_TFS: BenchmarkTf[] = ['1M', '3M', '1Y', '5Y']
 const BENCHMARK_INDICES: BenchmarkIndex[] = ['SPY', 'QQQ']
@@ -293,7 +293,7 @@ export function Holdings() {
               {divData.annual_income_estimate > 0 && (
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                   <span style={{ fontSize: '11px', color: 'var(--tx3)', letterSpacing: '.04em' }}>EST. ANNUAL INCOME</span>
-                  <span data-testid="dividend-annual-estimate" style={{ fontFamily: FONT_MONO, fontSize: '15px', fontWeight: 600, color: 'var(--up)' }}>
+                  <span data-testid="dividend-annual-estimate" style={{ fontFamily: FONT_MONO, fontSize: '15px', fontWeight: 600, color: 'var(--tx)' }}>
                     {mask(money(divData.annual_income_estimate))}
                   </span>
                 </div>
@@ -322,12 +322,12 @@ export function Holdings() {
                       <div style={{ padding: '11px 10px', fontFamily: FONT_MONO, fontSize: '12px', color: 'var(--tx2)' }}>{row.ex_date}</div>
                       <div style={{ padding: '11px 10px', fontFamily: FONT_MONO, fontSize: '12px', color: 'var(--tx3)' }}>{row.pay_date ?? '—'}</div>
                       <div style={{ padding: '11px 10px', fontFamily: FONT_MONO, fontSize: '12.5px', color: 'var(--tx)' }}>{money(row.per_share)}</div>
-                      <div style={{ padding: '11px 10px', fontFamily: FONT_MONO, fontSize: '12.5px', fontWeight: 600, color: 'var(--up)' }}>{mask(money(row.total))}</div>
+                      <div style={{ padding: '11px 10px', fontFamily: FONT_MONO, fontSize: '12.5px', fontWeight: 600, color: 'var(--tx)' }}>{mask(money(row.total))}</div>
                       <div style={{ padding: '11px 10px' }}>
                         <span style={{
                           padding: '3px 8px', borderRadius: 20, fontSize: '11px', fontWeight: 600,
-                          background: row.status === 'upcoming' ? 'rgba(61,220,132,0.14)' : 'var(--panel)',
-                          color: row.status === 'upcoming' ? 'var(--up)' : 'var(--tx3)',
+                          background: row.status === 'upcoming' ? 'var(--accentTint)' : 'var(--panel)',
+                          color: row.status === 'upcoming' ? 'var(--accent)' : 'var(--tx3)',
                         }}>{row.status === 'upcoming' ? 'Upcoming' : 'Paid'}</span>
                       </div>
                     </div>

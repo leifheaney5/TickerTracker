@@ -79,7 +79,7 @@ export function TickerFinder() {
         </div>
         <div style={{ margin: '0 18px 12px', display: 'flex', alignItems: 'center', gap: 10, border: '1px solid var(--accent)', borderRadius: 12, background: 'var(--bg)', padding: '0 13px' }}>
           <span aria-hidden="true" style={{ color: 'var(--accent)' }}>⌕</span>
-          <input ref={inputRef} role="combobox" aria-expanded={matches.length > 0} aria-controls="ticker-results" aria-label="Search ticker or company" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Symbol or company name" style={{ flex: 1, height: 48, border: 0, outline: 0, background: 'transparent', color: 'var(--tx)', font: `500 14px ${FONT_SANS}` }} />
+          <input ref={inputRef} role="combobox" aria-expanded={matches.length > 0} aria-controls="ticker-results" aria-label="Search ticker or company" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Symbol or company name" style={{ flex: 1, height: 48, border: 0, background: 'transparent', color: 'var(--tx)', font: `500 14px ${FONT_SANS}` }} />
           {searching && <span style={{ color: 'var(--tx3)', fontSize: 11 }}>Searching…</span>}
         </div>
         <div id="ticker-results" role="listbox" style={{ overflowY: 'auto', padding: '0 8px 12px' }}>

@@ -13,11 +13,11 @@ interface Props {
 const SHORTCUTS: { keys: string[]; desc: string }[] = [
   { keys: ['/'], desc: 'Focus search' },
   { keys: ['?'], desc: 'Toggle this help overlay' },
-  { keys: ['g', 'd'], desc: 'Go to Dashboard' },
+  { keys: ['g', 'd'], desc: 'Go to Ticker chart' },
   { keys: ['g', 'w'], desc: 'Go to Manage Watchlist' },
   { keys: ['g', 's'], desc: 'Go to Screener' },
   { keys: ['g', 'c'], desc: 'Go to Crypto' },
-  { keys: ['g', 'm'], desc: 'Go to Market' },
+  { keys: ['g', 'm'], desc: 'Go to Market Home' },
   { keys: ['Esc'], desc: 'Close this overlay' },
 ]
 

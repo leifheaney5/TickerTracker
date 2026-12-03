@@ -50,7 +50,7 @@ function squarify(items: TreemapItem[], x: number, y: number, w: number, h: numb
 export function heatColor(chg: number): string {
   const t = Math.max(-1, Math.min(1, chg / 3.2))
   const neu = [58, 62, 70]
-  const tgt = t >= 0 ? [34, 172, 96] : [214, 58, 58]
+  const tgt = t >= 0 ? [21, 109, 65] : [161, 46, 57]
   const a = Math.abs(t)
   const m = (c: number) => Math.round(neu[c] + (tgt[c] - neu[c]) * a)
   return `rgb(${m(0)},${m(1)},${m(2)})`
@@ -92,11 +92,24 @@ function TreemapView({ items, width, height, onTileClick, highlight, tipFor }: T
         {tiles.map((t) => {
           const showLabel = t.w > 34 && t.h > 22
           const outlined = highlight?.has(t.sym) || tip?.sym === t.sym
+          const change = (t.chg >= 0 ? '+' : '') + t.chg.toFixed(1) + '%'
           return (
             <g
               key={t.sym}
               data-testid={`treemap-tile-${t.sym}`}
+              role={onTileClick ? 'button' : undefined}
+              className="treemap-tile"
+              tabIndex={onTileClick ? 0 : undefined}
+              aria-label={onTileClick ? `${t.sym} ${change}` : undefined}
               onClick={() => onTileClick?.(t.sym)}
+              onKeyDown={onTileClick ? (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  onTileClick(t.sym)
+                }
+              } : undefined}
+              onFocus={tipFor ? () => setTip({ sym: t.sym, x: t.x + t.w / 2, y: t.y }) : undefined}
+              onBlur={tipFor ? () => setTip(null) : undefined}
               onMouseEnter={tipFor ? () => setTip({ sym: t.sym, x: t.x + t.w / 2, y: t.y }) : undefined}
               style={{ cursor: onTileClick ? 'pointer' : 'default' }}
             >
@@ -107,7 +120,7 @@ function TreemapView({ items, width, height, onTileClick, highlight, tipFor }: T
               {showLabel && (
                 <>
                   <text x={t.x + t.w / 2} y={t.y + t.h / 2 - 2} fill="#fff" fontSize={Math.min(13, t.w / 4)} fontWeight={700} fontFamily={FONT_SANS} textAnchor="middle">{t.sym}</text>
-                  <text x={t.x + t.w / 2} y={t.y + t.h / 2 + 12} fill="rgba(255,255,255,.85)" fontSize={Math.min(11, t.w / 5)} fontFamily="'JetBrains Mono',monospace" textAnchor="middle">{(t.chg >= 0 ? '+' : '') + t.chg.toFixed(1) + '%'}</text>
+                  <text x={t.x + t.w / 2} y={t.y + t.h / 2 + 12} fill="#fff" fontSize={Math.min(11, t.w / 5)} fontFamily="'JetBrains Mono',monospace" textAnchor="middle">{change}</text>
                 </>
               )}
             </g>

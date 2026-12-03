@@ -1039,27 +1039,19 @@ def push_unsubscribe():
 
 _BASE_URL = "https://tickertracker.info"
 
+_MARKET_OVERVIEW_META = (
+    "Stock Market Overview, Heatmap & Movers | Ticker Tracker",
+    "See benchmark ETFs, market breadth, a stock heatmap, movers, sector snapshots,"
+    " and market headlines. Open a ticker for its chart and alerts.",
+    f"{_BASE_URL}/dashboard",
+)
+
 # path → (title, meta description, canonical URL)
 # "path" here is the value Flask passes to the catch-all (no leading slash).
 _PAGE_META: dict = {
-    "": (  # /
-        "Ticker Tracker — Stocks & Crypto in One Dark Dashboard | Free Watchlist + Alerts",
-        "Track stocks and crypto in one dark dashboard. Build your free watchlist, set price"
-        " alerts, and get live prices, news sentiment, and analyst ratings. No brokerage required.",
-        f"{_BASE_URL}/",
-    ),
-    "dashboard": (
-        "Ticker Tracker — Stocks & Crypto in One Dark Dashboard | Free Watchlist + Alerts",
-        "Track stocks and crypto in one dark dashboard. Build your free watchlist, set price"
-        " alerts, and get live prices, news sentiment, and analyst ratings. No brokerage required.",
-        f"{_BASE_URL}/dashboard",
-    ),
-    "market": (
-        "Stock Market Heatmap — Finviz Alternative with Crypto | Ticker Tracker",
-        "Explore the stock market with a Finviz-style heatmap and live sector performance,"
-        " plus a crypto market map — all in one dark, unified view. Free, no account required.",
-        f"{_BASE_URL}/market",
-    ),
+    "": _MARKET_OVERVIEW_META,
+    "dashboard": _MARKET_OVERVIEW_META,
+    "market": _MARKET_OVERVIEW_META,
     "crypto": (
         "Crypto Dashboard — Fear & Greed Index, Market Map & Watchlist | Ticker Tracker",
         "Monitor crypto prices, track the live Fear & Greed Index, and manage a unified"
@@ -1187,7 +1179,8 @@ def spa(path):
         return jsonify({"error": "not found"}), 404
     full = os.path.join(_FRONTEND_DIST, path)
     if path and os.path.isfile(full):
-        return send_from_directory(_FRONTEND_DIST, path)
+        mime_type = "image/webp" if path.lower().endswith(".webp") else None
+        return send_from_directory(_FRONTEND_DIST, path, mimetype=mime_type)
 
     # /crypto/fear-and-greed: live F&G value injected into title + Dataset JSON-LD.
     if path == "crypto/fear-and-greed":

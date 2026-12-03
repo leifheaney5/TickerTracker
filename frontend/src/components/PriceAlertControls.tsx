@@ -4,6 +4,7 @@ import type { PriceAlertSettings, TargetPriceAlert, WatchlistItem } from '../api
 import { alertQuote, formatAlertPrice, formatAlertTime } from '../lib/alertQuote'
 import { useStore } from '../state/store'
 import { FONT_SANS } from '../theme/tokens'
+import { StatusMessage } from './StatusMessage'
 
 type AlertAsset = Pick<WatchlistItem, 'symbol' | 'kind' | 'buy_target' | 'sell_target' | 'coin_name'>
 type Availability = Pick<PriceAlertSettings, 'email_available' | 'email_delivery_ready' | 'discord_available' | 'push_available'>
@@ -98,7 +99,7 @@ export function WatchlistMoverControls({ pushSubscriptionActive, onAvailabilityC
       <p style={{ ...textStyle, margin: 0 }}>Get notified when a watched stock moves from its previous close or a watched coin moves over 24 hours.</p>
       {settings ? <WatchlistMoverForm settings={settings} onSaved={(data) => { setSettings(data); onAvailabilityChange?.(data) }} /> : loadError ? (
         <div style={controlsRow}>
-          <span role="alert" style={textStyle}>Watchlist mover settings could not load.</span>
+          <StatusMessage tone="error" announce style={textStyle}>Watchlist mover settings could not load.</StatusMessage>
           <button type="button" data-testid="mover-alert-retry" style={controlStyle} onClick={() => { setLoadError(false); setLoadAttempt(loadAttempt + 1) }}>Retry</button>
         </div>
       ) : <span style={textStyle} role="status">Loading alert settings…</span>}
@@ -213,7 +214,7 @@ function WatchlistMoverForm({ settings, onSaved }: {
           <strong style={{ color: 'var(--tx)' }}>Saved ±{settings.movers_threshold}%</strong> · All watchlists{savedChannels && ` · ${savedChannels}`}
         </p>
       )}
-      {notice && <span role={notice.error ? 'alert' : 'status'} style={{ ...textStyle, color: notice.error ? 'var(--down)' : 'var(--up)' }}>{notice.text}</span>}
+      {notice && <StatusMessage tone={notice.error ? 'error' : 'success'} announce style={textStyle}>{notice.text}</StatusMessage>}
     </form>
   )
 }
@@ -251,7 +252,7 @@ export function TargetAlertControls({ assets, showTicker = false, initialSide, o
   if (!asset) return <span style={textStyle}>Add a ticker to your watchlist to create a target alert.</span>
   if (loadError) return (
     <div style={controlsRow}>
-      <span role="alert" style={textStyle}>Target alerts could not load.</span>
+      <StatusMessage tone="error" announce style={textStyle}>Target alerts could not load.</StatusMessage>
       <button type="button" data-testid="target-alert-retry" style={controlStyle} onClick={() => { setLoadError(false); setLoadAttempt(loadAttempt + 1) }}>Retry</button>
     </div>
   )
@@ -344,13 +345,15 @@ function TargetRuleForm({ asset, side, rule, availability, onSaved }: {
           Notify me when {asset.coin_name || asset.symbol} is {side === 'buy' ? 'at or below' : 'at or above'} {formatAlertPrice(Number(price))}.
         </p>
       )}
-      {rule && <span style={textStyle}>{rule.triggered_at ? 'Triggered · Re-arm to receive another alert' : 'Armed'}</span>}
+      {rule && (rule.triggered_at
+        ? <StatusMessage tone="success" style={textStyle}>Triggered · Re-arm to receive another alert</StatusMessage>
+        : <span style={textStyle}>Armed</span>)}
       <div style={controlsRow}>
         <button data-testid="target-alert-save" type="submit" style={primaryStyle} disabled={saving}>{saving ? 'Saving…' : 'Save target alert'}</button>
         {rule?.triggered_at && <button data-testid="target-alert-rearm" type="button" style={controlStyle} disabled={saving} onClick={() => void save('rearm')}>Re-arm with these settings</button>}
-        {rule && <button data-testid="target-alert-remove" type="button" style={controlStyle} disabled={saving} onClick={() => void save('remove')}>Remove alert</button>}
+        {rule && <button data-testid="target-alert-remove" type="button" style={{ ...controlStyle, color: 'var(--danger)' }} disabled={saving} onClick={() => void save('remove')}>Remove alert</button>}
       </div>
-      {notice && <span role={notice.error ? 'alert' : 'status'} style={{ ...textStyle, color: notice.error ? 'var(--down)' : 'var(--up)' }}>{notice.text}</span>}
+      {notice && <StatusMessage tone={notice.error ? 'error' : 'success'} announce style={textStyle}>{notice.text}</StatusMessage>}
     </form>
   )
 }

@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useStore } from '../state/store'
 import { FONT_MONO } from '../theme/tokens'
 import { Logo } from '../components/Logo'
-import { Treemap } from '../charts/Treemap'
+import { Treemap, heatColor } from '../charts/Treemap'
 import { Skeleton } from '../components/Skeleton'
 import { cmoney, capStr, pct } from '../lib/format'
 import type { Coin, CryptoSearchResult } from '../api/types'
@@ -101,9 +101,9 @@ export function Crypto() {
           <span style={{ fontSize: '21px', fontWeight: 800, letterSpacing: '-.02em', color: 'var(--tx)' }}>Crypto</span>
           <span style={{ fontSize: '13px', color: 'var(--tx2)' }}>Digital assets — tracked live around the clock</span>
         </div>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '6px 12px', borderRadius: 20, background: 'rgba(61,220,132,.1)' }}>
-          <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--up)', animation: 'ttpulse 1.8s ease-in-out infinite' }} />
-          <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--up)' }}>LIVE</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '6px 12px', borderRadius: 20, background: 'var(--accentTint)' }}>
+          <span style={{ width: 7, height: 7, borderRadius: '50%', background: 'var(--accent)', animation: 'ttpulse 1.8s ease-in-out infinite' }} />
+          <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--accent)' }}>LIVE</span>
         </span>
       </div>
 
@@ -125,7 +125,7 @@ export function Crypto() {
               <span style={{ fontSize: '12px', fontWeight: 600, color: fgColor }}>{fgLabel}</span>
             </div>
           ) : <Skeleton width={90} height={21} />,
-          <div style={{ position: 'relative', height: 6, borderRadius: 3, background: 'linear-gradient(90deg,#ff5d73,#ffb347,#3ddc84)', opacity: fgReady ? 1 : 0.35 }}>
+          <div style={{ position: 'relative', height: 6, borderRadius: 3, background: 'linear-gradient(90deg,var(--down),var(--warn),var(--up))', opacity: fgReady ? 1 : 0.35 }}>
             {fgReady && <div style={{ position: 'absolute', top: -3, bottom: -3, left: `${fgVal}%`, width: 2, background: '#fff' }} />}
           </div>
         )}
@@ -139,7 +139,7 @@ export function Crypto() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <span style={{ fontSize: '10.5px', color: 'var(--tx3)', fontFamily: FONT_MONO }}>−3%</span>
-                  <div style={{ width: 120, height: 8, borderRadius: 4, background: 'linear-gradient(90deg,#d63a3a,#3a3e46,#22ac60)' }} />
+                  <div style={{ width: 120, height: 8, borderRadius: 4, background: `linear-gradient(90deg,${heatColor(-3.2)},${heatColor(0)},${heatColor(3.2)})` }} />
                   <span style={{ fontSize: '10.5px', color: 'var(--tx3)', fontFamily: FONT_MONO }}>+3%</span>
                 </div>
                 <div style={{ display: 'flex', gap: 4 }}>
@@ -184,7 +184,7 @@ export function Crypto() {
                           <span style={{ fontSize: '11px', color: 'var(--tx3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                         </div>
                         <span style={{ fontFamily: FONT_MONO, fontSize: '13px', fontWeight: 500, color: 'var(--tx)' }}>{cmoney(c.price)}</span>
-                        <span style={{ fontFamily: FONT_MONO, fontSize: '11.5px', fontWeight: 600, padding: '2px 7px', borderRadius: 6, background: up ? 'rgba(61,220,132,.12)' : 'rgba(255,93,115,.12)', color: up ? 'var(--up)' : 'var(--down)' }}>{pct(c.change_pct)}</span>
+                        <span style={{ fontFamily: FONT_MONO, fontSize: '11.5px', fontWeight: 600, padding: '2px 7px', borderRadius: 6, background: up ? 'var(--upTint)' : 'var(--downTint)', color: up ? 'var(--up)' : 'var(--down)' }}>{pct(c.change_pct)}</span>
                       </div>
                     )
                   })}
@@ -195,7 +195,7 @@ export function Crypto() {
 
           <div style={{ position: 'relative' }}>
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="+ Add coin"
-              style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px', borderRadius: 12, border: '1px solid var(--line)', background: 'var(--card)', color: 'var(--tx)', fontSize: '13px', outline: 'none' }} />
+              style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px', borderRadius: 12, border: '1px solid var(--line)', background: 'var(--card)', color: 'var(--tx)', fontSize: '13px' }} />
             {results.length > 0 && (
               <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 4, zIndex: 20, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 12, overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,.18)' }}>
                 {results.map((r, i) => (
@@ -234,7 +234,7 @@ export function Crypto() {
                         </div>
                       </div>
                       <div style={{ padding: '13px 14px', fontFamily: FONT_MONO, fontSize: '13.5px', fontWeight: 500, color: 'var(--tx)' }}>{cmoney(c.price)}</div>
-                      <div style={{ padding: '13px 14px' }}><span style={{ fontFamily: FONT_MONO, fontSize: '11.5px', fontWeight: 600, padding: '2px 7px', borderRadius: 6, background: up ? 'rgba(61,220,132,.12)' : 'rgba(255,93,115,.12)', color: up ? 'var(--up)' : 'var(--down)' }}>{pct(c.change_pct)}</span></div>
+                      <div style={{ padding: '13px 14px' }}><span style={{ fontFamily: FONT_MONO, fontSize: '11.5px', fontWeight: 600, padding: '2px 7px', borderRadius: 6, background: up ? 'var(--upTint)' : 'var(--downTint)', color: up ? 'var(--up)' : 'var(--down)' }}>{pct(c.change_pct)}</span></div>
                       <div style={{ padding: '13px 14px', fontFamily: FONT_MONO, fontSize: '12.5px', color: 'var(--tx2)' }}>{capStr(c.market_cap)}</div>
                       <div style={{ padding: '13px 14px', fontFamily: FONT_MONO, fontSize: '12.5px', color: 'var(--tx2)' }}>{totalCap ? ((c.market_cap / totalCap) * 100).toFixed(1) + '%' : '—'}</div>
                     </div>

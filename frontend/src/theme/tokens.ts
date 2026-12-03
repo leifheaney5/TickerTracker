@@ -1,9 +1,7 @@
-// Design tokens — single source of truth, transcribed verbatim from the
-// prototype's renderVals().rootStyle (Ticker Tracker.dc.html). These exact
-// values are what make the React port pixel-identical to the prototype.
+// Dark and light palettes for interface controls, market direction, and charts.
 
 export const COLORS = {
-  bg: '#0a0b0d',
+  bg: '#0b1016',
   panel: '#0f1115',
   card: '#14171c',
   cardHi: '#1a1e25',
@@ -14,17 +12,15 @@ export const COLORS = {
   tx3: '#7a8290', // was #5b626c (~3.0:1 on --card); #7a8290 ≈ 4.57:1 on #14171c — WCAG AA pass
   up: '#3ddc84',
   down: '#ff5d73',
-  accent: '#3ddc84',
-  accentInk: '#06120b', // text on accent buttons (green is light)
+  marketBadgeInk: '#0b1016',
+  accent: '#9aa7ff',
+  accentInk: '#141c27',
+  danger: '#f6a4cf',
+  chartSeries: '#dce6f7',
   warn: '#ffb347',
   warn2: '#ff9f43',
 } as const
 
-// Light-theme palette. Chosen for WCAG AA contrast on a white/near-white
-// background: tx (#11151b) on bg (#f7f8fa) = 18.5:1; tx2 (#5b626c) = 5.2:1;
-// up (#14a85a) = 3.2:1 (acceptable for non-text decorative/indicator use);
-// down (#e23950) = 4.1:1; warn (#b8731a) = 3.4:1. accentInk #ffffff on
-// accent #14a85a = 4.6:1 (passes AA large text / UI components).
 const LIGHT_COLORS = {
   bg: '#f7f8fa',
   panel: '#ffffff',
@@ -35,16 +31,17 @@ const LIGHT_COLORS = {
   tx: '#11151b',
   tx2: '#5b626c',
   tx3: '#8b93a0',
-  up: '#14a85a',
-  down: '#e23950',
-  accent: '#14a85a',
+  up: '#087945',
+  down: '#b92646',
+  marketBadgeInk: '#ffffff',
+  accent: '#414fc0',
   accentInk: '#ffffff',
-  warn: '#b8731a',
+  danger: '#9c345e',
+  chartSeries: '#243453',
+  warn: '#8c5416',
   warn2: '#a6611a',
 } as const
 
-// Theme map — dark must stay byte-for-byte equal to COLORS so existing dark UI
-// is pixel-unchanged. Only the light variant is new.
 export const THEMES = {
   dark: COLORS,
   light: LIGHT_COLORS,
@@ -69,10 +66,7 @@ export const DENSITY: Record<Density, { cpad: string; mpad: string; gap: string;
 export const FONT_SANS = "'Sora',system-ui,sans-serif"
 export const FONT_MONO = "'JetBrains Mono',monospace"
 
-// Builds the CSS custom-property map applied to the app root, matching the
-// prototype's rootStyle. Components reference var(--xxx) so the cascade carries
-// the exact token values. The optional `theme` param switches between the dark
-// (default, pixel-identical to the prototype) and light palettes.
+// Components consume these CSS custom properties from the app root.
 export function rootCssVars(
   accent?: string,
   density: Density = 'balanced',
@@ -92,8 +86,15 @@ export function rootCssVars(
     '--tx3': c.tx3,
     '--up': c.up,
     '--down': c.down,
+    '--marketBadgeInk': c.marketBadgeInk,
+    '--upTint': 'color-mix(in srgb, var(--up) 12%, transparent)',
+    '--downTint': 'color-mix(in srgb, var(--down) 12%, transparent)',
     '--accent': accent ?? c.accent,
     '--accentInk': c.accentInk,
+    '--accentTint': 'color-mix(in srgb, var(--accent) 12%, transparent)',
+    '--accentShadow': 'color-mix(in srgb, var(--accent) 24%, transparent)',
+    '--danger': c.danger,
+    '--chartSeries': c.chartSeries,
     '--warn': c.warn,
     '--warn2': c.warn2,
     '--mpad': d.mpad,

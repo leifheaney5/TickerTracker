@@ -101,20 +101,23 @@ export default function App() {
       <ShortcutsHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
       {verifyBanner && (
         <div
+          role={verifyBanner === 'ok' ? 'status' : 'alert'}
           style={{
             position: 'fixed', top: 12, left: '50%', transform: 'translateX(-50%)',
             zIndex: 999, padding: '10px 20px', borderRadius: 10,
-            background: verifyBanner === 'ok' ? 'rgba(61,220,132,.15)' : 'rgba(255,93,115,.15)',
-            border: `1px solid ${verifyBanner === 'ok' ? 'var(--up)' : 'var(--down)'}`,
-            color: verifyBanner === 'ok' ? 'var(--up)' : 'var(--down)',
+            background: 'var(--card)',
+            border: '1px solid var(--line2)',
+            color: verifyBanner === 'ok' ? 'var(--tx)' : 'var(--danger)',
             fontFamily: FONT_SANS, fontSize: '13.5px', fontWeight: 600,
             display: 'flex', alignItems: 'center', gap: 10,
             boxShadow: '0 8px 24px rgba(0,0,0,.5)',
           }}
         >
-          {verifyBanner === 'ok' ? '✓ Email verified — you can now log in.' : '✗ Verification link invalid or expired.'}
+          <span aria-hidden="true">{verifyBanner === 'ok' ? '✓' : '!'}</span>
+          {verifyBanner === 'ok' ? 'Email verified. You can now log in.' : 'Verification link invalid or expired.'}
           <button
             onClick={() => setVerifyBanner(null)}
+            aria-label="Dismiss verification message"
             style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontWeight: 700, fontSize: '15px', lineHeight: 1, padding: 0 }}
           >
             ×

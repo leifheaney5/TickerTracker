@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react'
+import { BrandImage } from './BrandImage'
+import { StatusIcon } from './StatusMessage'
 import { useStore } from '../state/store'
 import type { AuthUser } from '../api/types'
 import { FONT_SANS } from '../theme/tokens'
@@ -233,8 +235,8 @@ export function AuthScreen() {
           </div>
         </div>
         {error && (
-          <span id="auth-form-error" role="alert" aria-live="assertive" style={{ fontSize: '12.5px', color: 'var(--down)' }}>
-            {error}
+          <span id="auth-form-error" role="alert" aria-live="assertive" style={{ fontSize: '12.5px', color: 'var(--danger)' }}>
+            <StatusIcon tone="error" />{error}
           </span>
         )}
         <button type="submit" aria-describedby={error ? 'auth-form-error' : undefined} style={primaryBtn} disabled={loading}>
@@ -293,8 +295,8 @@ export function AuthScreen() {
           </div>
         </div>
         {error && (
-          <span id="auth-form-error" role="alert" aria-live="assertive" style={{ fontSize: '12.5px', color: 'var(--down)' }}>
-            {error}
+          <span id="auth-form-error" role="alert" aria-live="assertive" style={{ fontSize: '12.5px', color: 'var(--danger)' }}>
+            <StatusIcon tone="error" />{error}
           </span>
         )}
         <button type="submit" aria-describedby={error ? 'auth-form-error' : undefined} style={primaryBtn} disabled={loading}>
@@ -339,8 +341,8 @@ export function AuthScreen() {
           <input style={inputStyle()} type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoFocus />
         </div>
         {error && (
-          <span id="auth-form-error" role="alert" aria-live="assertive" style={{ fontSize: '12.5px', color: 'var(--down)' }}>
-            {error}
+          <span id="auth-form-error" role="alert" aria-live="assertive" style={{ fontSize: '12.5px', color: 'var(--danger)' }}>
+            <StatusIcon tone="error" />{error}
           </span>
         )}
         <button type="submit" aria-describedby={error ? 'auth-form-error' : undefined} style={primaryBtn} disabled={loading}>
@@ -373,8 +375,8 @@ export function AuthScreen() {
           <input style={inputStyle()} type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="••••••••" autoFocus />
         </div>
         {error && (
-          <span id="auth-form-error" role="alert" aria-live="assertive" style={{ fontSize: '12.5px', color: 'var(--down)' }}>
-            {error}
+          <span id="auth-form-error" role="alert" aria-live="assertive" style={{ fontSize: '12.5px', color: 'var(--danger)' }}>
+            <StatusIcon tone="error" />{error}
           </span>
         )}
         <button type="submit" aria-describedby={error ? 'auth-form-error' : undefined} style={primaryBtn} disabled={loading}>
@@ -407,7 +409,7 @@ export function AuthScreen() {
             autoFocus
           />
         </div>
-        {error && <span style={{ fontSize: '12.5px', color: 'var(--down)' }}>{error}</span>}
+        {error && <span style={{ fontSize: '12.5px', color: 'var(--danger)' }}><StatusIcon tone="error" />{error}</span>}
         <button
           data-testid="totp-submit"
           style={primaryBtn}
@@ -476,6 +478,7 @@ export function AuthScreen() {
 
         {/* Header — id referenced by aria-labelledby */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <BrandImage width={172} alt="" />
           <h2
             id="auth-title"
             style={{ margin: 0, fontSize: '20px', fontWeight: 800, letterSpacing: '-.02em', color: 'var(--tx)' }}

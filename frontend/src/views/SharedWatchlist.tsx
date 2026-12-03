@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { SharedWatchlistResponse } from '../api/types'
 import type { QuotesResponse } from '../api/types'
-import { FONT_SANS, FONT_MONO } from '../theme/tokens'
+import { FONT_SANS, FONT_MONO, rootCssVars } from '../theme/tokens'
+import { BrandImage } from '../components/BrandImage'
+import { StatusMessage } from '../components/StatusMessage'
 import { Logo } from '../components/Logo'
 import { money, pct } from '../lib/format'
 import { UNIVERSE } from '../data/universe'
@@ -41,6 +43,7 @@ export function SharedWatchlist({ token }: { token: string }) {
   }, [token])
 
   const containerStyle: React.CSSProperties = {
+    ...rootCssVars(),
     minHeight: '100vh',
     background: 'var(--bg)',
     fontFamily: FONT_SANS,
@@ -62,7 +65,7 @@ export function SharedWatchlist({ token }: { token: string }) {
   if (error || !data) {
     return (
       <div style={containerStyle}>
-        <span style={{ color: 'var(--down)', fontSize: '14px' }}>{error ?? 'Something went wrong.'}</span>
+        <StatusMessage tone="error" announce style={{ fontSize: '14px' }}>{error ?? 'Something went wrong.'}</StatusMessage>
       </div>
     )
   }
@@ -155,7 +158,7 @@ export function SharedWatchlist({ token }: { token: string }) {
 
         <span style={{ fontSize: '12px', color: 'var(--tx3)', textAlign: 'center' }}>
           Powered by{' '}
-          <a href="/" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 600 }}>Ticker Tracker</a>
+          <a href="/" data-testid="shared-watchlist-brand"><BrandImage variant="wordmark" width={110} /></a>
         </span>
       </div>
     </div>

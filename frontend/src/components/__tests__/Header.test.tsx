@@ -5,7 +5,7 @@ import { useStore } from '../../state/store'
 
 beforeEach(() => {
   useStore.setState({
-    view: 'dashboard',
+    view: 'market',
     searchOpen: false,
     search: '',
     settings: null,
@@ -23,14 +23,15 @@ beforeEach(() => {
 })
 
 describe('Header', () => {
-  it('uses the canonical large mark and has no theme toggle', () => {
+  it('uses the horizontal brand lockup and has no theme toggle', () => {
     render(<Header />)
-    expect(screen.getByRole('img', { name: 'Ticker Tracker' })).toHaveAttribute('src', '/favicon.svg')
+    expect(screen.getByRole('img', { name: 'Ticker Tracker' })).toHaveAttribute('src', '/logo-dark.png')
     expect(screen.queryByRole('button', { name: /theme/i })).not.toBeInTheDocument()
   })
 
   it('renders navigation', () => {
     render(<Header />)
-    expect(screen.getByText('Dashboard')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('button', { name: 'Ticker chart' })).toBeInTheDocument()
   })
 })

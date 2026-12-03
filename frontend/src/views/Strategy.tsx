@@ -102,7 +102,7 @@ export function Strategy() {
               return (
                 <div key={sym} onClick={() => { setSelected(sym); setView('dashboard') }} style={{ display: 'grid', gridTemplateColumns: 'minmax(140px,1.4fr) 80px 110px 110px 120px 100px', alignItems: 'center', gap: 10, padding: '11px 20px', borderTop: '1px solid var(--line)', cursor: 'pointer' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><Logo symbol={sym} size={26} /><span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--tx)' }}>{sym}</span></div>
-                  <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--up)', background: 'rgba(61,220,132,.12)', padding: '2px 8px', borderRadius: 6, justifySelf: 'start' }}>LONG</span>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--tx2)', background: 'var(--cardHi)', padding: '2px 8px', borderRadius: 6, justifySelf: 'start' }}>LONG</span>
                   <span style={{ fontFamily: FONT_MONO, fontSize: '12.5px', color: 'var(--tx2)' }}>{money(u.cost)}</span>
                   <span style={{ fontFamily: FONT_MONO, fontSize: '12.5px', color: 'var(--tx)' }}>{money(value)}</span>
                   <span style={{ fontFamily: FONT_MONO, fontSize: '12.5px', fontWeight: 600, color: gain >= 0 ? 'var(--up)' : 'var(--down)' }}>{(gain >= 0 ? '+' : '') + money(gain)}</span>
