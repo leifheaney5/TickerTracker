@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Kept chart timeframe controls within narrow screens and retried market data after the provider cooldown.
+
 ### Added
 
 - Added a saved-alert list with per-channel delivery outcomes, ticker shortcuts, and a notification settings overview.
