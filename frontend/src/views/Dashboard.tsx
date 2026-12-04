@@ -10,6 +10,9 @@ import { NewsCard } from '../components/NewsCard'
 import { DueDiligence } from '../components/DueDiligence'
 import { useIsMobile } from '../hooks/useIsMobile'
 
+// The display cache can back off a failed provider refresh for 15 seconds.
+const TICKER_RETRY_DELAYS = [2000, 5000, 15000]
+
 // Dashboard view — the hero. Sidebar watchlist + main research column:
 // movers ribbon, stock header, chart controls + interactive chart, key stats,
 // news, and due-diligence. Loads data for the selected symbol on change.
@@ -45,9 +48,10 @@ export function Dashboard() {
     const request = async (attempt: number) => {
       await loadHistory(selected, timeframe, attempt > 0)
       const meta = useStore.getState().historyMeta[`${selected}:${timeframe}`]
-      if (!cancelled && attempt < 2 && !document.hidden &&
+      const delay = TICKER_RETRY_DELAYS[attempt]
+      if (!cancelled && delay !== undefined && !document.hidden &&
         (meta?.status === 'unavailable' || meta?.stale)) {
-        retryTimer = window.setTimeout(() => void request(attempt + 1), attempt === 0 ? 2000 : 5000)
+        retryTimer = window.setTimeout(() => void request(attempt + 1), delay)
       }
     }
     void request(0)
@@ -60,9 +64,10 @@ export function Dashboard() {
     const request = async (attempt: number) => {
       await loadTickerQuote(selected, true)
       const meta = useStore.getState().quoteMeta[selected]
-      if (!cancelled && attempt < 2 && !document.hidden &&
+      const delay = TICKER_RETRY_DELAYS[attempt]
+      if (!cancelled && delay !== undefined && !document.hidden &&
         (meta?.status === 'unavailable' || meta?.stale)) {
-        retryTimer = window.setTimeout(() => void request(attempt + 1), attempt === 0 ? 2000 : 5000)
+        retryTimer = window.setTimeout(() => void request(attempt + 1), delay)
       }
     }
     void request(0)

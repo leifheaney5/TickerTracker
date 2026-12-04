@@ -24,7 +24,10 @@ export function ChartControls() {
   const ctStyle = (active: boolean): React.CSSProperties => ({ padding: '6px 11px', borderRadius: 7, border: 0, cursor: 'pointer', fontFamily: FONT_SANS, fontSize: 12, fontWeight: active ? 600 : 500, background: active ? 'var(--cardHi)' : 'transparent', color: active ? 'var(--tx)' : 'var(--tx3)' })
 
   return <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-    <div style={{ display: 'flex', gap: 3, padding: 3, borderRadius: 11, background: 'var(--card)', border: '1px solid var(--line)' }}>{TIMEFRAMES.map((value) => <button key={value} onClick={() => setTimeframe(value)} style={tfStyle(value === timeframe)}>{value}</button>)}</div>
+    <div role="group" aria-label="Chart timeframe" style={{ display: 'flex', flexWrap: 'wrap', maxWidth: '100%', gap: 3, padding: 3, borderRadius: 11, background: 'var(--card)', border: '1px solid var(--line)' }}>
+      {TIMEFRAMES.map((value) => <button key={value} type="button" aria-pressed={value === timeframe}
+        onClick={() => setTimeframe(value)} style={tfStyle(value === timeframe)}>{value}</button>)}
+    </div>
     <div style={{ display: 'flex', gap: 9, alignItems: 'center', flexWrap: 'wrap' }}>
       {!compareActive && <div style={{ display: 'flex', gap: 3, padding: 3, borderRadius: 10, background: 'var(--card)', border: '1px solid var(--line)' }}>{CHART_TYPES.map((item) => <button key={item.value} onClick={() => setChartType(item.value)} style={ctStyle(item.value === chartType)}>{item.label}</button>)}</div>}
       {compareActive && <span style={{ fontSize: 11.5, color: 'var(--tx3)' }}>Normalized %</span>}
