@@ -13,7 +13,7 @@ import { useRequireAuth } from '../hooks/useRequireAuth'
 // Stock header — ported from the prototype template (lines 241-296): logo,
 // 30px symbol, exchange pill, Track/Tracking toggle, name·sector, big mono
 // price + day-change pill, and the editable price-target chip.
-export function StockHeader() {
+export function StockHeader({ showPulse = true }: { showPulse?: boolean }) {
   const selected = useStore((s) => s.selected)
   const price = useStore((s) => s.price)
   const chg = useStore((s) => s.chg)
@@ -27,7 +27,8 @@ export function StockHeader() {
   const updateWatch = useStore((s) => s.updateWatch)
   const requireAuth = useRequireAuth()
   const marketStatus = useStore((s) => s.marketStatus)
-  const quotesFetchedAt = useStore((s) => s.quotesFetchedAt)
+  const quoteMeta = useStore((s) => s.quoteMeta[selected])
+  const loadTickerQuote = useStore((s) => s.loadTickerQuote)
 
   const [editing, setEditing] = useState(false)
 
@@ -107,6 +108,11 @@ export function StockHeader() {
               </span>
               <span style={{ fontSize: '12px', color: 'var(--tx3)' }}>Today</span>
             </>
+          ) : quoteMeta?.status === 'unavailable' ? (
+            <span role="status">Quote unavailable.{' '}
+              <button className="market-retry" type="button" data-testid="ticker-quote-retry"
+                onClick={() => void loadTickerQuote(selected, true)}>Retry</button>
+            </span>
           ) : (
             <>
               <Skeleton width={150} height={32} radius={8} />
@@ -124,10 +130,9 @@ export function StockHeader() {
               {statusDisplay.label}
             </span>
           )}
-          {/* Freshness label — shows when first poll has landed (quotesFetchedAt is set). */}
-          {quotesFetchedAt && (
+          {quoteMeta?.fetchedAt && (
             <span data-testid="stock-header-as-of" style={{ alignSelf: 'center', fontSize: '11px', color: 'var(--tx3)' }}>
-              {asOf(quotesFetchedAt)}
+              {quoteMeta.stale ? 'Cached · ' : ''}{asOf(quoteMeta.fetchedAt)}
             </span>
           )}
           {authed && wl && (
@@ -146,7 +151,7 @@ export function StockHeader() {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
-      <PulseDial symbol={selected} size={78} />
+      {showPulse && <PulseDial symbol={selected} size={78} />}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 9, alignItems: 'flex-end' }}>
         {tracked && editing ? (
           <TargetEditor key={selected} buyTarget={buyTarget} sellTarget={sellTarget} onSave={saveTargets} onCancel={() => setEditing(false)} symbol={selected} alertAsset={wl} />

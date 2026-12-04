@@ -1,37 +1,41 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useStore } from './state/store'
 import { rootCssVars, FONT_SANS, THEMES } from './theme/tokens'
 import { Header } from './components/Header'
-import { AuthScreen } from './components/AuthScreen'
 import { ShortcutsHelp } from './components/ShortcutsHelp'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
-import { Dashboard } from './views/Dashboard'
-import { Settings } from './views/Settings'
-import { Alerts } from './views/Alerts'
-import { Holdings } from './views/Holdings'
-import { AtAGlance } from './views/AtAGlance'
-import { Crypto } from './views/Crypto'
-import { MarketViews } from './views/MarketViews'
-import { ManageWatchlist } from './views/ManageWatchlist'
-import { FearAndGreed } from './views/FearAndGreed'
 import { Footer } from './components/Footer'
 import { UpgradePrompt } from './components/UpgradePrompt'
 import { TickerFinder } from './components/TickerFinder'
 import { Toaster } from './components/Toaster'
+
+const Dashboard = lazy(() => import('./views/Dashboard').then(({ Dashboard }) => ({ default: Dashboard })))
+const Settings = lazy(() => import('./views/Settings').then(({ Settings }) => ({ default: Settings })))
+const Alerts = lazy(() => import('./views/Alerts').then(({ Alerts }) => ({ default: Alerts })))
+const Holdings = lazy(() => import('./views/Holdings').then(({ Holdings }) => ({ default: Holdings })))
+const AtAGlance = lazy(() => import('./views/AtAGlance').then(({ AtAGlance }) => ({ default: AtAGlance })))
+const Crypto = lazy(() => import('./views/Crypto').then(({ Crypto }) => ({ default: Crypto })))
+const MarketViews = lazy(() => import('./views/MarketViews').then(({ MarketViews }) => ({ default: MarketViews })))
+const ManageWatchlist = lazy(() => import('./views/ManageWatchlist').then(({ ManageWatchlist }) => ({ default: ManageWatchlist })))
+const FearAndGreed = lazy(() => import('./views/FearAndGreed').then(({ FearAndGreed }) => ({ default: FearAndGreed })))
+const AuthScreen = lazy(() => import('./components/AuthScreen').then(({ AuthScreen }) => ({ default: AuthScreen })))
 
 // App root: mounts design tokens, the header chrome, and the active view body.
 // The active view + selected ticker come from the URL via RouterBridge.
 export default function App() {
   const loadWatchlists = useStore((s) => s.loadWatchlists)
   const loadSettings = useStore((s) => s.loadSettings)
-  const loadHoldings = useStore((s) => s.loadHoldings)
   const loadBilling = useStore((s) => s.loadBilling)
   const loadMe = useStore((s) => s.loadMe)
   const pollQuotes = useStore((s) => s.pollQuotes)
-  const watchlist = useStore((s) => s.watchlist)
-  const currentUser = useStore((s) => s.currentUser)
+  const trackedSymbols = useStore((s) => s.watchlist.filter(({ kind }) => kind !== 'crypto').map(({ symbol }) => symbol).join(','))
+  const userId = useStore((s) => s.currentUser?.id)
+  const authChecked = useStore((s) => s.authChecked)
   const view = useStore((s) => s.view)
   const openAuth = useStore((s) => s.openAuth)
+  const authModal = useStore((s) => s.authModal)
+  const finderIntent = useStore((s) => s.tickerFinder?.kind)
+  const [resetToken] = useState(() => new URLSearchParams(window.location.search).get('reset_token') ?? '')
 
   const { helpOpen, setHelpOpen } = useKeyboardShortcuts()
 
@@ -40,14 +44,7 @@ export default function App() {
 
   useEffect(() => {
     // Load auth state first; only fetch personalized data when authenticated.
-    loadMe().then(() => {
-      if (useStore.getState().currentUser) {
-        loadWatchlists()
-        loadSettings()
-        loadHoldings()
-        loadBilling()
-      }
-    })
+    void loadMe()
 
     // Handle URL query params on first mount (verify/reset). Ticker + view
     // deep-links are handled by RouterBridge via the path.
@@ -69,17 +66,40 @@ export default function App() {
     if (verify === 'ok' || verify === 'failed' || checkout === 'success' || checkout === 'cancel') {
       window.history.replaceState(null, '', window.location.pathname + window.location.hash)
     }
-  }, [loadMe, loadWatchlists, loadSettings, loadHoldings, loadBilling, openAuth])
+  }, [loadMe, loadBilling, openAuth])
+
+  useEffect(() => {
+    if (userId) void loadSettings()
+  }, [userId, loadSettings])
+
+  useEffect(() => {
+    if (!userId || useStore.getState().watchlists.length) return
+    if (finderIntent || ['dashboard', 'overview', 'deep', 'holdings', 'alerts', 'crypto', 'managewatch'].includes(view)) {
+      void loadWatchlists()
+    }
+  }, [userId, view, finderIntent, loadWatchlists])
+
+  useEffect(() => {
+    if (!userId || (view !== 'dashboard' && finderIntent !== 'compare')) return
+    if (useStore.getState().billing) return
+    if (finderIntent === 'compare') {
+      void loadBilling()
+      return
+    }
+    const timer = window.setTimeout(loadBilling, 1000)
+    return () => window.clearTimeout(timer)
+  }, [userId, view, finderIntent, loadBilling])
 
   // Poll quotes for the effective symbol list (the user's watchlist, or the
   // demo list when anonymous) so cards/movers/At-a-Glance always show LIVE
   // prices — not stale seed values. Re-runs when auth or watchlist changes.
   useEffect(() => {
-    if (!['dashboard', 'overview', 'deep', 'holdings', 'alerts', 'map', 'managewatch'].includes(view)) return
-    pollQuotes()
-    const id = setInterval(pollQuotes, 60000)
+    if (!authChecked || !['overview', 'deep', 'holdings', 'alerts', 'managewatch'].includes(view)) return
+    const refresh = () => { if (!document.hidden) void pollQuotes() }
+    refresh()
+    const id = window.setInterval(refresh, 60_000)
     return () => clearInterval(id)
-  }, [watchlist.length, currentUser, pollQuotes, view])
+  }, [authChecked, trackedSymbols, userId, pollQuotes, view])
 
   // Ticker Tracker intentionally uses one dark visual system.
   useEffect(() => {
@@ -94,7 +114,7 @@ export default function App() {
         overflow: 'hidden', fontFamily: FONT_SANS, color: 'var(--tx)', background: 'var(--bg)',
       }}
     >
-      <AuthScreen />
+      {(authModal || resetToken) && <Suspense><AuthScreen initialResetToken={resetToken} /></Suspense>}
       <UpgradePrompt />
       <TickerFinder />
       <Toaster />
@@ -125,18 +145,20 @@ export default function App() {
         </div>
       )}
       <Header />
-      {view === 'dashboard' && <Dashboard />}
-      {view === 'settings' && <Settings />}
-      {view === 'alerts' && <Alerts />}
-      {view === 'holdings' && <Holdings />}
-      {view === 'overview' && <AtAGlance initialSub="overview" />}
-      {view === 'deep' && <AtAGlance initialSub="deep" />}
-      {view === 'crypto' && <Crypto />}
-      {view === 'feargreed' && <FearAndGreed />}
-      {view === 'market' && <MarketViews sub="market" />}
-      {view === 'map' && <MarketViews sub="map" />}
-      {view === 'sectors' && <MarketViews sub="sectors" />}
-      {view === 'managewatch' && <ManageWatchlist />}
+      <Suspense fallback={<div className="route-loading" role="status">Loading page…</div>}>
+        {view === 'dashboard' && <Dashboard />}
+        {view === 'settings' && <Settings />}
+        {view === 'alerts' && <Alerts />}
+        {view === 'holdings' && <Holdings />}
+        {view === 'overview' && <AtAGlance initialSub="overview" />}
+        {view === 'deep' && <AtAGlance initialSub="deep" />}
+        {view === 'crypto' && <Crypto />}
+        {view === 'feargreed' && <FearAndGreed />}
+        {view === 'market' && <MarketViews sub="market" />}
+        {view === 'map' && <MarketViews sub="map" />}
+        {view === 'sectors' && <MarketViews sub="sectors" />}
+        {view === 'managewatch' && <ManageWatchlist />}
+      </Suspense>
       <Footer />
     </div>
   )

@@ -78,6 +78,21 @@ test.describe('Market home', () => {
     await expect(page.getByTestId('full-market-map-canvas')).toHaveCount(0)
     await expect(page.getByTestId('market-stock-directory')).toHaveCount(0)
   })
+
+  test('reuses the verified Home snapshot on a return visit', async ({ page }) => {
+    await mockMarket(page)
+    let requests = 0
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/market/home-quotes') requests++
+    })
+    await page.goto('/market')
+    await expect(page.getByTestId('market-benchmark-SPY')).toContainText(/\$[\d,.]+/)
+    await page.getByTestId('market-nav-sectors').click()
+    await expect(page).toHaveURL(/\/sectors$/)
+    await page.getByTestId('market-nav-market').click()
+    await expect(page.getByTestId('market-benchmark-SPY')).toContainText(/\$[\d,.]+/)
+    expect(requests).toBe(1)
+  })
 })
 
 test('Sectors uses actual coverage and daily moves', async ({ page }) => {

@@ -54,6 +54,15 @@ def _touch(key: str, value: Any, now: float) -> None:
         _store.popitem(last=False)  # evict LRU
 
 
+def local_snapshot(key: str) -> "Tuple[Any, float] | None":
+    """Read a stored value and its original fetch time without waiting on I/O."""
+    with _guard:
+        hit = _store.get(key)
+        if hit is not None:
+            _store.move_to_end(key)
+        return hit
+
+
 # ── Redis backend (opt-in) ────────────────────────────────────────────────────
 
 try:
@@ -225,17 +234,22 @@ def _cached_redis(
         if now - cached_at < ttl:
             # Fresh hit — also warm the local LRU as a read-through cache
             with _guard:
-                _touch(key, value, now)
+                _touch(key, value, cached_at)
             return value, False
         # Logically expired; try to refresh
         try:
             new_value = producer()
-            _redis_set(rc, key, new_value, now, ttl)
+            fetched_at = time.time()
+            _redis_set(rc, key, new_value, fetched_at, ttl)
             with _guard:
-                _touch(key, new_value, now)
+                _touch(key, new_value, fetched_at)
             return new_value, False
         except Exception:
-            # Return stale
+            # Keep the original timestamp when populating the local stale cache.
+            with _guard:
+                local = _store.get(key)
+                if local is None or local[1] < cached_at:
+                    _touch(key, value, cached_at)
             return value, True
     else:
         # Not in Redis — fall through to local LRU for stale fallback
@@ -243,9 +257,10 @@ def _cached_redis(
             hit = _store.get(key)
         try:
             value = producer()
-            _redis_set(rc, key, value, now, ttl)
+            fetched_at = time.time()
+            _redis_set(rc, key, value, fetched_at, ttl)
             with _guard:
-                _touch(key, value, now)
+                _touch(key, value, fetched_at)
             return value, False
         except Exception:
             if hit:
