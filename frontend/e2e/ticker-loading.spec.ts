@@ -37,6 +37,9 @@ test('a ticker switch fetches the price immediately and skips collapsed watchlis
   await search.getByText('NBIS', { exact: true }).click()
   await quoteStarted
   await expect(page.getByTestId('ticker-price-chart')).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Chart timeframe' }).getByRole('button', { name: 'MAX' })).toBeInViewport()
+  const main = page.getByRole('main')
+  await expect.poll(() => main.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1)
   expect(historyPaths).toEqual(['/api/history/ORCL', '/api/history/NBIS'])
 })
 
@@ -55,5 +58,30 @@ test('failed chart data shows Retry and can recover', async ({ page }) => {
   await expect(retry).toBeVisible()
   recovered = true
   await retry.click()
+  await expect(page.getByTestId('ticker-price-chart')).toBeVisible()
+})
+
+test('a cold chart keeps trying through the provider cooldown', async ({ page }) => {
+  let historyRequests = 0
+  await page.clock.install()
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/auth/me') return route.fulfill({ json: { user: null } })
+    if (path === '/api/history/AAPL') {
+      historyRequests++
+      return historyRequests < 4
+        ? route.fulfill({ json: { data: [], meta: { source: 'unavailable', stale: false, fetched_at: '' } } })
+        : route.fulfill({ contentType: 'application/json', body: envelope(bars) })
+    }
+    return route.fulfill({ status: 503, json: {} })
+  })
+  await page.goto('/ticker/AAPL')
+  const retry = page.getByTestId('ticker-history-retry')
+  await expect(retry).toBeVisible()
+  for (const [elapsed, attempts] of [[2100, 2], [5100, 3], [15100, 4]]) {
+    await page.clock.fastForward(elapsed)
+    await expect.poll(() => historyRequests).toBe(attempts)
+    if (attempts < 4) await expect(retry).toBeVisible()
+  }
   await expect(page.getByTestId('ticker-price-chart')).toBeVisible()
 })
