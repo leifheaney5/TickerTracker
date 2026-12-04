@@ -121,6 +121,7 @@ def _rate_limit_market():
 _SYMBOL_RE = re.compile(r"^[A-Z0-9.\-]{1,12}$")
 _VALID_TF = {"1D", "5D", "1W", "1M", "3M", "1Y", "5Y", "YTD", "MAX"}
 _MAX_SYMS = 60
+_MAX_DISPLAY_SYMS = 6
 
 
 def valid_symbol(sym: str) -> bool:
@@ -163,11 +164,11 @@ def _target_write_fields(body, include_defaults=False):
     return fields
 
 
-def envelope(data, source="internal", stale=False):
+def envelope(data, source="internal", stale=False, fetched_at=None):
     return jsonify({"data": data, "meta": {
         "source": source,
         "stale": stale,
-        "fetched_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
+        "fetched_at": fetched_at or _dt.datetime.now(_dt.timezone.utc).isoformat(),
     }})
 
 
@@ -176,19 +177,50 @@ def health():
     return envelope({"status": "ok"})
 
 
-from services.quotes import get_quotes, get_market_status
-from services.history import get_history
-from services.fundamentals import get_fundamentals
+from display_cache import snapshot_time
+from services.quotes import HOME_BENCHMARKS, HOME_SAMPLE, get_display_quotes, get_quotes, get_market_status
+from services.history import display_history, get_history
+from services.fundamentals import display_fundamentals, get_fundamentals
 from services.crypto import get_crypto, get_fng, get_crypto_search
 from services import market_overview
 
 
 @app.route("/api/quotes")
 def quotes_route():
+    if request.args.get("display") == "1":
+        try:
+            syms = _display_symbols(_MAX_SYMS)
+        except ValueError as exc:
+            return envelope({"error": str(exc)}), 400
+        return _display_quotes_response(syms, primary=len(syms) == 1)
     syms = [s.strip().upper() for s in request.args.get("syms", "").split(",") if s.strip()]
     syms = [s for s in syms if valid_symbol(s)][:_MAX_SYMS]
     quotes, source = get_quotes(syms)
     return envelope({"quotes": quotes, "market_status": get_market_status()}, source=source)
+
+
+def _display_symbols(limit=_MAX_DISPLAY_SYMS):
+    raw = request.args.get("syms", "")
+    if len(raw) > limit * 13:
+        raise ValueError("too many symbols")
+    syms = list(dict.fromkeys(sym.strip().upper() for sym in raw.split(",") if sym.strip()))
+    if not syms or len(syms) > limit or not all(map(valid_symbol, syms)):
+        raise ValueError("invalid symbols")
+    return syms
+
+
+def _display_quotes_response(syms, *, primary=False):
+    quotes, source, stale, fetched_at = get_display_quotes(syms, primary=primary)
+    return envelope(
+        {"quotes": quotes, "market_status": get_market_status()},
+        source=source, stale=stale, fetched_at=snapshot_time(fetched_at) if fetched_at is not None else None,
+    )
+
+
+@app.route("/api/market/home-quotes")
+def home_quotes_route():
+    syms = HOME_BENCHMARKS if request.args.get("sample") == "0" else HOME_BENCHMARKS + HOME_SAMPLE
+    return _display_quotes_response(syms)
 
 
 def _market_exchange():
@@ -257,8 +289,39 @@ def history_route(sym):
     tf = request.args.get("tf", "3M")
     if not valid_symbol(sym) or tf not in _VALID_TF:
         return envelope({"error": "invalid symbol or timeframe"}), 400
+    if request.args.get("display") == "1":
+        result = display_history([sym], tf, wait_for=1.4, primary=True).get(sym)
+        if result is None:
+            return envelope([], source="unavailable")
+        return envelope(
+            result.value, source="yahoo-cache" if result.stale else "yahoo", stale=result.stale,
+            fetched_at=snapshot_time(result.fetched_at),
+        )
     bars, source, stale = get_history(sym, tf)
     return envelope(bars, source=source, stale=stale)
+
+
+def _display_batch_envelope(data, snapshots, source):
+    if not snapshots:
+        return envelope(data, source="unavailable")
+    fetched_at = max(snapshot.fetched_at for snapshot in snapshots.values())
+    return envelope(
+        data, source=source, stale=any(snapshot.stale for snapshot in snapshots.values()),
+        fetched_at=snapshot_time(fetched_at),
+    )
+
+
+@app.route("/api/history")
+def history_batch_route():
+    tf = request.args.get("tf", "1M")
+    try:
+        syms = _display_symbols()
+        if tf not in _VALID_TF:
+            raise ValueError("invalid timeframe")
+    except ValueError as exc:
+        return envelope({"error": str(exc)}), 400
+    snapshots = display_history(syms, tf, wait_for=0.7)
+    return _display_batch_envelope({sym: snapshot.value for sym, snapshot in snapshots.items()}, snapshots, "yahoo")
 
 
 @app.route("/api/fundamentals/<sym>")
@@ -268,6 +331,19 @@ def fundamentals_route(sym):
         return envelope({"error": "invalid symbol"}), 400
     data, source, stale = get_fundamentals(sym)
     return envelope(data, source=source, stale=stale)
+
+
+@app.route("/api/fundamentals")
+def fundamentals_batch_route():
+    try:
+        syms = _display_symbols()
+    except ValueError as exc:
+        return envelope({"error": str(exc)}), 400
+    snapshots = display_fundamentals(syms, wait_for=0.7)
+    data = {sym: snapshot.value[0] for sym, snapshot in snapshots.items()}
+    sources = {snapshot.value[1] for snapshot in snapshots.values()}
+    source = next(iter(sources)) if len(sources) == 1 else "mixed"
+    return _display_batch_envelope(data, snapshots, source)
 
 
 @app.route("/api/logos")
@@ -1175,8 +1251,13 @@ def _inject_meta(
 
 
 def _html_response(html: str):
+    from providers import fmp_market
+
+    provider = "native" if fmp_market.configured() else "finviz"
+    html = html.replace("</head>", f'<meta name="market-map-provider" content="{provider}">\n</head>', 1)
     resp = make_response(html, 200)
     resp.content_type = "text/html; charset=utf-8"
+    resp.cache_control.no_cache = True
     return resp
 
 
@@ -1242,6 +1323,10 @@ def spa(path):
     full = os.path.join(_FRONTEND_DIST, path)
     if path and os.path.isfile(full):
         mime_type = "image/webp" if path.lower().endswith(".webp") else None
+        if re.fullmatch(r"assets/[^/]+-[A-Za-z0-9_-]{8,}\.(?:js|css)", path):
+            response = send_from_directory(_FRONTEND_DIST, path, max_age=31_536_000)
+            response.cache_control.immutable = True
+            return response
         return send_from_directory(_FRONTEND_DIST, path, mimetype=mime_type)
 
     # /crypto/fear-and-greed: live F&G value injected into title + Dataset JSON-LD.
@@ -1255,9 +1340,9 @@ def spa(path):
             title, desc, canonical = _PAGE_META[path]
             return _html_response(_inject_meta(raw, title, desc, canonical))
 
-    index = os.path.join(_FRONTEND_DIST, "index.html")
-    if os.path.isfile(index):
-        return send_from_directory(_FRONTEND_DIST, "index.html")
+    raw = _get_index_html_str()
+    if raw:
+        return _html_response(raw)
     return jsonify({"error": "frontend not built", "hint": "run: cd frontend && npm run build"}), 503
 
 

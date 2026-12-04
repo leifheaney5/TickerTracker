@@ -16,6 +16,9 @@ import { usePasskey } from '../hooks/usePasskey'
 // notifications & data toggles, privacy, sign out. Wired to /api/settings.
 export function Settings() {
   const settings = useStore((s) => s.settings)
+  const loadSettings = useStore((s) => s.loadSettings)
+  const loadHoldings = useStore((s) => s.loadHoldings)
+  const loadBilling = useStore((s) => s.loadBilling)
   const updateSettings = useStore((s) => s.updateSettings)
   const holdings = useStore((s) => s.holdings)
   const authed = useStore(isAuthed)
@@ -35,6 +38,24 @@ export function Settings() {
   const userId = currentUser?.id
   const onDeliveryChange = useCallback((settings: PriceAlertSettings | null) => setDelivery({ userId, settings }), [userId])
   const settingsReady = authed && Boolean(settings)
+  const [settingsRequest, setSettingsRequest] = useState({ attempt: 0, failed: false })
+
+  useEffect(() => {
+    if (!userId || settingsReady) return
+    let active = true
+    void loadSettings().then((ok) => {
+      if (active && !ok) setSettingsRequest((request) => ({ ...request, failed: true }))
+    })
+    return () => { active = false }
+  }, [userId, settingsReady, settingsRequest.attempt, loadSettings])
+
+  useEffect(() => {
+    if (userId) void loadBilling()
+  }, [userId, loadBilling])
+
+  useEffect(() => {
+    if (userId && settings?.broker_connected) void loadHoldings()
+  }, [userId, settings?.broker_connected, loadHoldings])
 
   useEffect(() => {
     if (!settingsReady) return
@@ -57,7 +78,13 @@ export function Settings() {
     )
   }
 
-  if (!settings) return <div style={{ flex: 1, padding: 24, color: 'var(--tx3)' }}>Loading…</div>
+  if (!settings) return <div className="route-loading" role="status">
+    {settingsRequest.failed ? <>
+      Settings are temporarily unavailable.{' '}
+      <button type="button" data-testid="settings-retry"
+        onClick={() => setSettingsRequest(({ attempt }) => ({ attempt: attempt + 1, failed: false }))}>Retry</button>
+    </> : 'Loading settings…'}
+  </div>
 
   const card: React.CSSProperties = { background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 16 }
   const row: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, padding: '14px 0', borderTop: '1px solid var(--line)' }

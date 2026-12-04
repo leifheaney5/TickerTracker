@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { MARKET_EXCHANGES, type MarketExchange, type MarketOverviewResponse } from '../api/types'
 import { FinvizMarketMap } from '../components/FinvizMarketMap'
 import { FullMarketMap } from '../components/FullMarketMap'
 import { MarketStockDirectory } from '../components/MarketStockDirectory'
-import { useMarketMap, useMarketOverview, useMarketPageExtras, useMarketSample } from '../hooks/useMarketOverview'
+import { marketMapProvider, useMarketMap, useMarketOverview, useMarketPageExtras } from '../hooks/useMarketOverview'
 import { money, pct, volStr } from '../lib/format'
 import { useStore } from '../state/store'
 import './market-overview.css'
@@ -144,7 +144,7 @@ function Sectors({ sectors, loading }: { sectors: MarketOverviewResponse['sector
   )
 }
 
-function Headlines({ headlines, headlinesLoading, headlinesError }: Pick<PageExtras, 'headlines' | 'headlinesLoading' | 'headlinesError'>) {
+function Headlines({ headlines, headlinesLoading, headlinesError, retryHeadlines }: Pick<PageExtras, 'headlines' | 'headlinesLoading' | 'headlinesError' | 'retryHeadlines'>) {
   return (
     <section className="market-panel" aria-labelledby="home-headlines-title">
       <div className="market-panel-heading"><h2 id="home-headlines-title">Market headlines</h2></div>
@@ -160,7 +160,9 @@ function Headlines({ headlines, headlinesLoading, headlinesError }: Pick<PageExt
           ))}
         </ul>
       ) : <p className="market-empty" role="status">{headlinesLoading ? 'Loading headlines…'
-        : headlinesError ? 'Market headlines are temporarily unavailable.' : 'No recent market headlines.'}</p>}
+        : headlinesError ? <>Market headlines are temporarily unavailable.{' '}
+          <button className="market-retry" type="button" data-testid="market-headlines-retry" onClick={retryHeadlines}>Retry</button>
+        </> : 'No recent market headlines.'}</p>}
     </section>
   )
 }
@@ -172,18 +174,34 @@ const quoteTime = new Intl.DateTimeFormat('en-US', {
 export function MarketOverview({ navigation }: { navigation: ReactNode }) {
   const [exchange, setExchange] = useState<MarketExchange>()
   const [sector, setSector] = useState<string>()
-  const snapshot = useMarketOverview(exchange)
-  const extras = useMarketPageExtras()
+  const provider = marketMapProvider()
+  const embedded = provider === 'finviz'
+  const snapshot = useMarketOverview(exchange, !embedded)
+  const useSample = embedded || snapshot.data?.status === 'unconfigured'
+  const extras = useMarketPageExtras(useSample || provider !== 'native')
   const selectTicker = useStore((s) => s.setSelected)
   const fng = useStore((s) => s.fng)
+  const loadFng = useStore((s) => s.loadFng)
+  const sentimentLink = useRef<HTMLAnchorElement>(null)
+  useEffect(() => {
+    const link = sentimentLink.current
+    if (fng || !link || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) {
+        observer.disconnect()
+        void loadFng()
+      }
+    }, { rootMargin: '120px' })
+    observer.observe(link)
+    return () => observer.disconnect()
+  }, [fng, loadFng])
   const market = snapshot.data
   const status = market?.status ?? (snapshot.loading ? 'loading' : 'unavailable')
-  const useSample = status === 'unconfigured'
-  const sample = useMarketSample(useSample)
-  const summary = useSample ? sample.data?.summary : market
+  const summary = useSample ? extras.sample : market
   const available = status === 'ready' || status === 'partial'
   const map = useMarketMap(exchange, available || Boolean(market?.breadth.universeSize))
   const asOf = market?.asOf ? new Date(market.asOf) : null
+  const quotesAsOf = extras.quotesAsOf ? new Date(extras.quotesAsOf) : null
   const mapState = map.loading ? 'loading' : map.error ? map.data?.items.length ? 'partial' : 'unavailable' : status
 
   return (
@@ -195,6 +213,9 @@ export function MarketOverview({ navigation }: { navigation: ReactNode }) {
             <div className="market-session" aria-live="polite">
               {extras.marketStatus && extras.marketStatus !== 'Unknown' && <strong>{extras.marketStatus}</strong>}
               {asOf && Number.isFinite(asOf.getTime()) && <span>FMP snapshot · Latest quote {quoteTime.format(asOf)}</span>}
+              {quotesAsOf && Number.isFinite(quotesAsOf.getTime()) && <span>
+                {extras.quotesStale ? 'Cached quotes' : 'Quotes'} · Last checked {quoteTime.format(quotesAsOf)}
+              </span>}
               {snapshot.loading && <span>Loading U.S. market snapshot…</span>}
             </div>
           </div>
@@ -211,22 +232,32 @@ export function MarketOverview({ navigation }: { navigation: ReactNode }) {
           </div>
         </header>
         <Benchmarks benchmarks={extras.benchmarks} />
+        {!extras.quotesLoading && !extras.benchmarks.some(({ quote }) => quote) &&
+          <p className="market-muted" role="status">Benchmark quotes are temporarily unavailable.{' '}
+            <button className="market-retry" type="button" data-testid="market-quotes-retry" onClick={extras.retryQuotes}
+              disabled={extras.quotesRefreshing}>Retry</button>
+          </p>}
         {useSample && <FinvizMarketMap />}
         {useSample && <p className="market-muted">Breadth, movers, and sector figures below cover a 26-stock sample.</p>}
+        {useSample && !extras.quotesLoading && !summary && extras.benchmarks.some(({ quote }) => quote) &&
+          <p className="market-muted" role="status">Sample quotes are temporarily unavailable.{' '}
+            <button className="market-retry" type="button" data-testid="market-sample-retry" onClick={extras.retryQuotes}
+              disabled={extras.quotesRefreshing}>Retry</button>
+          </p>}
         {available && (status === 'partial' || market?.stale || snapshot.error) &&
           <p className="market-status-warning" role="status">Some exchange data is unavailable or from an earlier snapshot. See quote coverage below.</p>}
         {summary && summary.breadth.universeSize > 0 && <Breadth breadth={summary.breadth} exchangeCoverage={summary.exchangeCoverage} sample={useSample} />}
         <div className="market-home-grid">
           {!useSample && <FullMarketMap items={map.data?.items ?? []} total={map.data?.total ?? 0} onSelect={selectTicker}
               state={mapState} compact sector={sector} onSectorChange={setSector} />}
-          <Movers snapshot={summary} loading={useSample ? sample.loading : snapshot.loading} sample={useSample} />
-          <Sectors sectors={summary?.sectors ?? []} loading={useSample ? sample.loading : snapshot.loading} />
+          <Movers snapshot={summary} loading={useSample ? extras.quotesLoading : snapshot.loading} sample={useSample} />
+          <Sectors sectors={summary?.sectors ?? []} loading={useSample ? extras.quotesLoading : snapshot.loading} />
           <Headlines {...extras} />
         </div>
         <MarketStockDirectory exchange={exchange} sector={sector} enabled={available || Boolean(market?.breadth.universeSize)} />
-        {fng && <Link to="/crypto/fear-and-greed" className="market-crypto-link" data-testid="market-crypto-sentiment">
-          Crypto Fear &amp; Greed <strong>{fng.value} · {fng.label}</strong>
-        </Link>}
+        <Link ref={sentimentLink} to="/crypto/fear-and-greed" className="market-crypto-link" data-testid="market-crypto-sentiment">
+          Crypto Fear &amp; Greed {fng && <strong>{fng.value} · {fng.label}</strong>}
+        </Link>
       </div>
     </main>
   )

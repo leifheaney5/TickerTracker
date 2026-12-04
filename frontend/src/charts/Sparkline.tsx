@@ -2,8 +2,7 @@ import { useStore } from '../state/store'
 import { Skeleton } from '../components/Skeleton'
 
 // 30-day sparkline with gradient fill — ported from the prototype's _spark.
-// Live-only: draws real 30d closes from loaded history; while history is in
-// flight it self-loads a 1M tail and shows a skeleton (no seeded fallback).
+// Draws real 30-day closes from the history loaded by the parent view.
 
 interface SparkProps {
   symbol: string
@@ -15,8 +14,10 @@ export function Sparkline({ symbol, width = 80, height = 30 }: SparkProps) {
   const chg = useStore((s) => s.chg(symbol))
   // Prefer a loaded 1M/3M history tail.
   const hist = useStore((s) => s.history[`${symbol}:1M`] || s.history[`${symbol}:3M`])
+  const unavailable = useStore((s) => s.historyMeta[`${symbol}:1M`]?.status === 'unavailable')
 
   if (!hist || !hist.length) {
+    if (unavailable) return <span title="Trend unavailable" style={{ display: 'inline-block', width }}>—</span>
     return <Skeleton width={width} height={height} radius={4} />
   }
   const closes = hist.slice(-30).map((b) => b.c)
@@ -29,7 +30,7 @@ export function Sparkline({ symbol, width = 80, height = 30 }: SparkProps) {
   const up = chg >= 0
   const col = up ? 'var(--up)' : 'var(--down)'
   const pts = closes.map((v, i) => [
-    pad + (i / (closes.length - 1)) * (W - 2 * pad),
+    pad + (i / Math.max(1, closes.length - 1)) * (W - 2 * pad),
     H - pad - ((v - min) / (max - min || 1)) * (H - 2 * pad),
   ])
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')
