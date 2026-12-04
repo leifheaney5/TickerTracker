@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useStore, type SortBy } from '../state/store'
 import { FONT_SANS, FONT_MONO } from '../theme/tokens'
 import { GROUPS, UNIVERSE } from '../data/universe'
@@ -38,8 +38,9 @@ function groupTabStyle(active: boolean): React.CSSProperties {
   }
 }
 
-export function Watchlist() {
+export function Watchlist({ ready = true }: { ready?: boolean }) {
   const isAuthed = useStore((s) => s.currentUser !== null)
+  const authChecked = useStore((s) => s.authChecked)
   const watchlist = useStore((s) => s.watchlist)
   const selected = useStore((s) => s.selected)
   const setSelected = useStore((s) => s.setSelected)
@@ -54,11 +55,12 @@ export function Watchlist() {
   const flash = useStore((s) => s.flash)
   const addWatch = useStore((s) => s.addWatch)
   const openTickerFinder = useStore((s) => s.openTickerFinder)
-  const history = useStore((s) => s.history)
-  const loadHistory = useStore((s) => s.loadHistory)
+  const loadHistoryBatch = useStore((s) => s.loadHistoryBatch)
+  const pollQuotes = useStore((s) => s.pollQuotes)
   const requireAuth = useRequireAuth()
   const isMobile = useIsMobile()
   const [mobileExpanded, setMobileExpanded] = useState(false)
+  const listRef = useRef<HTMLDivElement>(null)
 
   const [showAdd, setShowAdd] = useState(false)
   const [addSym, setAddSym] = useState('')
@@ -89,20 +91,55 @@ export function Watchlist() {
 
   const dragOK = sortBy === 'manual'
 
-  // Load 1M history for each visible symbol so the Sparkline has live data.
-  // Effect is gated on the joined symbol string — won't re-fire on re-renders
-  // unless the symbol list actually changes. loadHistory is a no-op if the key
-  // is already in the cache, so there's no risk of hammering the API.
-  const symKey = sourceSymbols.join(',')
+  const visible = !isMobile || mobileExpanded
+  const memberKey = sourceSymbols.slice().sort().join(',')
+  const hasActiveAlerts = watchlist.some((item) => item.kind !== 'crypto' && item.alert_active)
+  const visibleKey = base.join(',')
   useEffect(() => {
-    if (!sourceSymbols.length) return
-    const missing = sourceSymbols.filter((sym) => !history[`${sym}:1M`])
-    const timers = Array.from({ length: Math.ceil(missing.length / 6) }, (_, batch) => window.setTimeout(() => {
-      missing.slice(batch * 6, batch * 6 + 6).forEach((sym) => void loadHistory(sym, '1M'))
-    }, 250 + batch * 350))
-    return () => timers.forEach(window.clearTimeout)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [symKey])
+    if (!ready || !authChecked || (!visible && !hasActiveAlerts) || !memberKey) return
+    const refresh = () => { if (!document.hidden) void pollQuotes(selected) }
+    const initial = window.setTimeout(refresh, 300)
+    const timer = window.setInterval(refresh, 60_000)
+    return () => { window.clearTimeout(initial); window.clearInterval(timer) }
+  }, [ready, authChecked, visible, memberKey, hasActiveAlerts, pollQuotes, selected])
+
+  useEffect(() => {
+    const list = listRef.current
+    if (!ready || !authChecked || !visible || !list || !visibleKey) return
+    let mounted = true
+    const retries = new Set<number>()
+    const requestTrends = (symbols: string[]) => {
+      void loadHistoryBatch(symbols, '1M').then(() => {
+        if (!mounted) return
+        const missing = symbols.filter((symbol) => !useStore.getState().history[`${symbol}:1M`]?.length)
+        if (!missing.length) return
+        const timer = window.setTimeout(() => {
+          retries.delete(timer)
+          if (!document.hidden) void loadHistoryBatch(missing, '1M')
+        }, 2500)
+        retries.add(timer)
+      })
+    }
+    if (typeof IntersectionObserver === 'undefined') {
+      void loadHistoryBatch(visibleKey.split(',').slice(0, 6), '1M')
+      return
+    }
+    const observer = new IntersectionObserver((entries) => {
+      const symbols = entries.flatMap(({ isIntersecting, target }) => {
+        const symbol = (target as HTMLElement).dataset.sparklineSymbol
+        if (!isIntersecting || !symbol) return []
+        observer.unobserve(target)
+        return [symbol]
+      })
+      if (symbols.length) requestTrends(symbols)
+    }, { root: list, rootMargin: '90px 0px' })
+    list.querySelectorAll('[data-sparkline-symbol]').forEach((row) => observer.observe(row))
+    return () => {
+      mounted = false
+      observer.disconnect()
+      retries.forEach(window.clearTimeout)
+    }
+  }, [ready, authChecked, visible, visibleKey, isMobile, loadHistoryBatch])
 
   const submitAdd = () => {
     const sym = addSym.trim().toUpperCase()
@@ -161,7 +198,7 @@ export function Watchlist() {
               </div>
             </div>
 
-            <div style={{ maxHeight: 340, overflowY: 'auto', padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 'var(--lgap,8px)' }}>
+            <div ref={listRef} style={{ maxHeight: 340, overflowY: 'auto', padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 'var(--lgap,8px)' }}>
               {base.map((sym) => {
                 const u = UNIVERSE[sym] || { name: sym, target: 0 } as typeof UNIVERSE[string]
                 const wl = watchlist.find((w) => w.symbol === sym)
@@ -178,6 +215,7 @@ export function Watchlist() {
                 return (
                   <div
                     key={sym}
+                    data-sparkline-symbol={wl?.kind === 'crypto' ? undefined : sym}
                     onClick={() => { setSelected(sym); setMobileExpanded(false) }}
                     style={{
                       padding: 'var(--cpad,12px 14px)', borderRadius: 13,
@@ -290,7 +328,7 @@ export function Watchlist() {
         <MoversRibbon />
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 'var(--lgap,8px)' }}>
+      <div ref={listRef} style={{ flex: 1, overflowY: 'auto', padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 'var(--lgap,8px)' }}>
         {base.map((sym) => {
           const u = UNIVERSE[sym] || { name: sym, target: 0 } as typeof UNIVERSE[string]
           const wl = watchlist.find((w) => w.symbol === sym)
@@ -307,6 +345,7 @@ export function Watchlist() {
           return (
             <div
               key={sym}
+              data-sparkline-symbol={wl?.kind === 'crypto' ? undefined : sym}
               data-testid={`watchlist-row-${sym}`}
               onClick={() => setSelected(sym)}
               draggable={dragOK && isAuthed}

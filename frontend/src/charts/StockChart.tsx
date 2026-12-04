@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../state/store'
 import { COMPARE_COLORS, FONT_MONO, FONT_SANS } from '../theme/tokens'
 import { Skeleton } from '../components/Skeleton'
+import { asOf } from '../lib/format'
 import type { Bar, Timeframe } from '../api/types'
 
 // Interactive price chart — ported from the prototype's _chart() (lines
@@ -27,7 +28,11 @@ export function StockChart() {
   const chartType = useStore((s) => s.chartType)
   const compare = useStore((s) => s.compare)
   const history = useStore((s) => s.history)
+  const historyMeta = useStore((s) => s.historyMeta)
   const loadHistory = useStore((s) => s.loadHistory)
+  const loadHistoryBatch = useStore((s) => s.loadHistoryBatch)
+  const primary = history[`${selected}:${timeframe}`]
+  const primaryMeta = historyMeta[`${selected}:${timeframe}`]
 
   const [width, setWidth] = useState(900)
   const [hover, setHover] = useState<number | null>(null)
@@ -40,8 +45,10 @@ export function StockChart() {
 
   // Load compare symbols' history too.
   useEffect(() => {
-    compare.forEach((s) => loadHistory(s, timeframe))
-  }, [compare, timeframe, loadHistory])
+    if (compare.length && (primary?.length || primaryMeta?.status === 'unavailable')) {
+      void loadHistoryBatch(compare, timeframe)
+    }
+  }, [compare, timeframe, primary?.length, primaryMeta?.status, loadHistoryBatch])
 
   // Reset transient state when symbol/timeframe changes.
   useEffect(() => { setHover(null); setBrush(null); setZoom(null) }, [selected, timeframe])
@@ -64,16 +71,17 @@ export function StockChart() {
   // without loaded history yield an empty array and trigger the skeleton below.
   const seriesOf = (sym: string): Bar[] => history[`${sym}:${timeframe}`] || []
 
-  const compareActive = compare.length > 0
-
-  // Render a skeleton until EVERY involved symbol has real history — never draw
-  // a chart from fabricated candles.
-  const involved = compareActive ? [selected, ...compare] : [selected]
-  const ready = involved.every((s) => (history[`${s}:${timeframe}`]?.length ?? 0) > 0)
-  if (!ready) {
+  const availableCompare = compare.filter((symbol) => seriesOf(symbol).length > 0)
+  const unavailableCompare = compare.filter((symbol) => !seriesOf(symbol).length &&
+    historyMeta[`${symbol}:${timeframe}`]?.status === 'unavailable')
+  const compareActive = availableCompare.length > 0
+  if (!primary?.length) {
     return (
       <div ref={elRef} style={{ width: '100%', height: 366, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 0 }}>
-        <Skeleton height={300} radius={8} />
+        {primaryMeta?.status === 'unavailable' ? <p role="status">Chart data is temporarily unavailable.{' '}
+          <button className="market-retry" type="button" data-testid="ticker-history-retry"
+            onClick={() => void loadHistory(selected, timeframe, true)}>Retry</button>
+        </p> : <Skeleton height={300} radius={8} />}
       </div>
     )
   }
@@ -106,8 +114,8 @@ export function StockChart() {
   )
 
   if (compareActive) {
-    const syms = [selected, ...compare]
-    const cols = [seriesColor, ...compare.map((_, i) => COMPARE_COLORS[i % COMPARE_COLORS.length])]
+    const syms = [selected, ...availableCompare]
+    const cols = [seriesColor, ...availableCompare.map((symbol) => COMPARE_COLORS[compare.indexOf(symbol) % COMPARE_COLORS.length])]
     const datas = syms.map((s) => seriesOf(s).map((x) => x.c))
     const norm = datas.map((a) => a.map((v) => (v / a[0] - 1) * 100))
     const flat = norm.flat()
@@ -250,7 +258,9 @@ export function StockChart() {
   }
 
   return (
+    <>
     <div
+      data-testid="ticker-price-chart"
       ref={elRef}
       style={{ width: '100%', height: 366, position: 'relative', cursor: 'crosshair', userSelect: 'none' }}
       onMouseMove={onMove}
@@ -263,5 +273,12 @@ export function StockChart() {
         {kids}
       </svg>
     </div>
+    {primaryMeta?.stale && <p className="market-muted">Cached chart · {primaryMeta.fetchedAt ? asOf(primaryMeta.fetchedAt) : 'Last available data'}</p>}
+    {unavailableCompare.length > 0 && <p className="market-muted" role="status">
+      Comparison unavailable for {unavailableCompare.join(', ')}.{' '}
+      <button className="market-retry" type="button" data-testid="ticker-comparison-retry"
+        onClick={() => void loadHistoryBatch(unavailableCompare, timeframe, true)}>Retry</button>
+    </p>}
+    </>
   )
 }

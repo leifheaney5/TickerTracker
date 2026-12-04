@@ -46,11 +46,13 @@ describe('market overview data', () => {
     rerender({ exchange: 'NASDAQ' })
     expect(rendered.current.data).toBeUndefined()
     await waitFor(() => expect(rendered.current.data?.breadth.universeSize).toBe(4000))
-    expect(request.mock.calls).toEqual([[undefined], ['NASDAQ']])
+    expect(request.mock.calls.map(([exchange]) => exchange)).toEqual([undefined, 'NASDAQ'])
   })
 
-  it('keeps the separate benchmark request limited to ETFs and drops simulated news', async () => {
-    const quoteRequest = vi.spyOn(api, 'quotes').mockResolvedValue(result({ quotes: { SPY: quote(1) }, market_status: 'Market Open' }))
+  it('uses one request for benchmarks and the sample and drops simulated news', async () => {
+    const quoteRequest = vi.spyOn(api, 'marketHomeQuotes').mockResolvedValue(result({
+      quotes: { SPY: quote(1), AAPL: quote(2) }, market_status: 'Market Open',
+    }))
     vi.spyOn(api, 'news').mockResolvedValue(result([{
       source: 'Mock', datetime: '', sentiment: 'Neutral', headline: 'Simulated article', symbol: '',
       url: 'https://example.com/article',
@@ -58,7 +60,8 @@ describe('market overview data', () => {
 
     const { result: rendered } = renderHook(() => useMarketPageExtras())
     await waitFor(() => expect(rendered.current.headlinesLoading).toBe(false))
-    expect(quoteRequest).toHaveBeenCalledExactlyOnceWith(['SPY', 'QQQ', 'DIA', 'IWM'])
+    expect(quoteRequest).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(rendered.current.sample?.breadth.total).toBe(1))
     expect(rendered.current.headlines).toEqual([])
     expect(rendered.current.headlinesError).toBe(true)
   })

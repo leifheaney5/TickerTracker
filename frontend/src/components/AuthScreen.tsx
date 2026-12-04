@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useCallback, useState, useEffect } from 'react'
 import { BrandImage } from './BrandImage'
 import { StatusIcon } from './StatusMessage'
 import { useStore } from '../state/store'
+import { api } from '../api/client'
 import type { AuthUser } from '../api/types'
 import { FONT_SANS } from '../theme/tokens'
 import { useFocusTrap } from '../hooks/useFocusTrap'
@@ -29,24 +30,26 @@ function labelStyle(): React.CSSProperties {
   }
 }
 
-export function AuthScreen() {
+export function AuthScreen({ initialResetToken = '' }: { initialResetToken?: string }) {
   const authModal = useStore((s) => s.authModal)
   const authIntent = useStore((s) => s.authIntent)
   const openAuth = useStore((s) => s.openAuth)
-  const closeAuth = useStore((s) => s.closeAuth)
+  const dismissAuth = useStore((s) => s.closeAuth)
   const login = useStore((s) => s.login)
   const signup = useStore((s) => s.signup)
   const forgot = useStore((s) => s.forgot)
   const reset = useStore((s) => s.reset)
 
-  // Detect reset_token in URL to force open modal in reset mode
-  const params = new URLSearchParams(window.location.search)
-  const resetToken = params.get('reset_token') ?? ''
+  const [resetToken, setResetToken] = useState(initialResetToken)
+  const closeAuth = useCallback(() => {
+    setResetToken('')
+    dismissAuth()
+  }, [dismissAuth])
 
   const isOpen = !!authModal || !!resetToken
   const modalRef = useFocusTrap(isOpen, closeAuth)
 
-  const [mode, setMode] = useState<Mode>(resetToken ? 'reset' : 'login')
+  const [mode, setMode] = useState<Mode>(resetToken ? 'reset' : authIntent)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
@@ -60,20 +63,22 @@ export function AuthScreen() {
   const [totpPendingToken, setTotpPendingToken] = useState('')
   const [totpCode, setTotpCode] = useState('')
   const [totpUseRecovery, setTotpUseRecovery] = useState(false)
+  const offersOAuth = isOpen && (mode === 'login' || mode === 'signup')
 
-  // Fetch which OAuth providers are configured (once on mount).
+  // The login form can render while its optional OAuth choices load.
   useEffect(() => {
-    fetch('/api/auth/providers', { credentials: 'include' })
-      .then(r => r.ok ? r.json() : null)
-      .then((data: Providers | null) => { if (data) setProviders(data) })
-      .catch(() => { /* network failure — leave defaults (both false) */ })
-  }, [])
+    if (!offersOAuth) return
+    const request = new AbortController()
+    void api.authProviders(request.signal)
+      .then((data) => { if (!request.signal.aborted) setProviders(data) })
+      .catch(() => { /* password sign-in remains available */ })
+    return () => request.abort()
+  }, [offersOAuth])
 
   // If there's a reset token but modal is not open, open it
   useEffect(() => {
     if (resetToken && !authModal) {
       openAuth()
-      setMode('reset')
     }
     // Clean reset_token from URL after capturing it, same as verify does
     if (resetToken) {
@@ -132,10 +137,8 @@ export function AuthScreen() {
       if (!r.ok) { setError((j as { error?: string }).error ?? 'Invalid code.'); return }
       const user = (j as { user?: unknown }).user
       if (user) {
-        // Sync user into store + reload personal data
+        // Route-specific effects load personal data after sign-in.
         useStore.setState({ currentUser: user as AuthUser })
-        const s = useStore.getState()
-        await Promise.all([s.loadWatchlist(), s.loadWatchlists(), s.loadSettings(), s.loadHoldings(), s.loadBilling()])
         closeAuth()
       } else {
         setError('Login failed.')

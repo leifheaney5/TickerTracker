@@ -4,7 +4,7 @@ import { Treemap, heatColor, type TreemapItem } from '../charts/Treemap'
 import { FinvizMarketMap } from '../components/FinvizMarketMap'
 import { FullMarketMap } from '../components/FullMarketMap'
 import { MarketStockDirectory } from '../components/MarketStockDirectory'
-import { useMarketMap, useMarketOverview } from '../hooks/useMarketOverview'
+import { marketMapProvider, useMarketMap, useMarketOverview } from '../hooks/useMarketOverview'
 import { asOf, capStr, cmoney, pct } from '../lib/format'
 import { useStore } from '../state/store'
 import { MarketOverview } from './MarketOverview'
@@ -50,8 +50,9 @@ function StocksMarketMap() {
   const selectTicker = useStore((s) => s.setSelected)
   const [exchange, setExchange] = useState<MarketExchange>()
   const [sector, setSector] = useState<string>()
-  const overview = useMarketOverview(exchange)
-  const useEmbed = overview.data?.status === 'unconfigured'
+  const embedded = marketMapProvider() === 'finviz'
+  const overview = useMarketOverview(exchange, !embedded)
+  const useEmbed = embedded || overview.data?.status === 'unconfigured'
   const map = useMarketMap(exchange, !useEmbed)
   const state = (map.loading || overview.loading) && !map.data ? 'loading'
     : map.error ? map.data ? 'partial' : 'unavailable'
@@ -174,10 +175,6 @@ function SectorView() {
 
 export function MarketViews({ sub }: { sub: Sub }) {
   const setView = useStore((s) => s.setView)
-  const loadFng = useStore((s) => s.loadFng)
-  useEffect(() => {
-    if (sub === 'market') loadFng()
-  }, [sub, loadFng])
 
   const marketNav = (
     <nav aria-label="Market views" className="market-view-nav">

@@ -246,3 +246,17 @@ test.describe('AuthScreen — login form validation', () => {
     await expect(page.getByPlaceholder('Your name')).toBeVisible()
   })
 })
+test('a direct reset link retains its token after the URL is cleaned', async ({ page }) => {
+  let submitted: unknown
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { user: null } }))
+  await page.route('**/api/auth/reset', (route) => {
+    submitted = route.request().postDataJSON()
+    return route.fulfill({ json: { ok: true } })
+  })
+  await page.goto('/dashboard?reset_token=reset-link-fixture')
+  await expect(page).toHaveURL(/\/dashboard$/)
+  await page.locator('input[autocomplete="new-password"]').fill('example-new-password')
+  await page.getByRole('button', { name: 'Set new password' }).click()
+  await expect(page.getByText('Password updated')).toBeVisible()
+  expect(submitted).toEqual({ token: 'reset-link-fixture', password: 'example-new-password' })
+})

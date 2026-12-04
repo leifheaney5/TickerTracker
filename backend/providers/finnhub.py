@@ -22,16 +22,16 @@ def fetch_logo(sym: str) -> str:
     return (r.json().get("logo") or "").strip()
 
 
-def _quote_data(sym: str) -> dict:
+def _quote_data(sym: str, *, timeout: float = 8) -> dict:
     key = _key()
-    r = requests.get(f"{_BASE}/quote", params={"symbol": sym, "token": key}, timeout=8)
+    r = requests.get(f"{_BASE}/quote", params={"symbol": sym, "token": key}, timeout=timeout)
     r.raise_for_status()
     return r.json()
 
 
-def fetch_quote(sym: str) -> dict:
+def fetch_quote(sym: str, *, timeout: float = 8) -> dict:
     """One fast Finnhub /quote call. Returns the standard quote shape, or raises."""
-    j = _quote_data(sym)
+    j = _quote_data(sym, timeout=timeout)
     price = j.get("c")
     # Finnhub returns c=0 for unknown/invalid symbols.
     if not price:
@@ -54,18 +54,18 @@ def fetch_alert_quote(sym: str) -> dict:
             "previous_close": quote.get("pc")}
 
 
-def fetch_fundamentals(sym: str) -> dict:
+def fetch_fundamentals(sym: str, *, timeout: float = 10) -> dict:
     """Real fundamentals from the Finnhub FREE tier (profile2 + metric). Used as a
     fallback when Yahoo is rate-limited (429), so we never serve fabricated mock
     fundamentals. Returns the same shape as providers.yahoo.fetch_fundamentals.
     Raises if no key or the symbol is unknown (empty payloads)."""
     key = _key()
     p = requests.get(f"{_BASE}/stock/profile2",
-                     params={"symbol": sym, "token": key}, timeout=10)
+                     params={"symbol": sym, "token": key}, timeout=timeout)
     p.raise_for_status()
     prof = p.json() or {}
     m = requests.get(f"{_BASE}/stock/metric",
-                     params={"symbol": sym, "metric": "all", "token": key}, timeout=10)
+                     params={"symbol": sym, "metric": "all", "token": key}, timeout=timeout)
     m.raise_for_status()
     met = (m.json() or {}).get("metric", {}) or {}
 

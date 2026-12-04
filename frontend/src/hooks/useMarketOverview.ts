@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, type Result } from '../api/client'
 import type { MarketExchange, NewsItem, Quote, QuotesResponse } from '../api/types'
-import { availableQuote, fetchMarketSample } from '../data/marketSample'
+import { availableQuote, marketSample } from '../data/marketSample'
 
 const benchmarks = [
   { symbol: 'SPY', name: 'S&P 500' },
@@ -13,77 +13,139 @@ const benchmarks = [
 const quotesInterval = 2 * 60_000
 const headlinesInterval = 15 * 60_000
 
-function coalesce<Key, Response>(request: (key: Key) => Promise<Response>) {
-  const pending = new Map<Key, Promise<Response>>()
-  return (key: Key) => {
-    const active = pending.get(key)
-    if (active) return active
-    const next = request(key).finally(() => { pending.delete(key) })
-    pending.set(key, next)
-    return next
+function marketFeed<Key, Data>(
+  request: (key: Key, signal: AbortSignal) => Promise<Result<Data>>,
+  interval: number,
+  canRetain: (result: Result<Data>) => boolean = (result) => !['mock', 'unavailable'].includes(result.source),
+) {
+  const pending = new Map<string, Promise<Result<Data>>>()
+  const snapshots = new Map<string, { result: Result<Data>; receivedAt: number }>()
+  const read = (key: string) => {
+    const snapshot = snapshots.get(key)
+    return snapshot && Date.now() - snapshot.receivedAt <= 3 * interval ? snapshot : undefined
+  }
+
+  return {
+    read,
+    interval,
+    fetch(key: string, args: Key) {
+      const active = pending.get(key)
+      if (active) return active
+      const next = request(args, AbortSignal.timeout(8000)).then((result) => {
+        if (!canRetain(result)) {
+          const previous = read(key)
+          return previous ? { ...previous.result, stale: true } : result
+        }
+        snapshots.delete(key)
+        snapshots.set(key, { result, receivedAt: Date.now() })
+        if (snapshots.size > 48) {
+          const oldest = snapshots.keys().next().value
+          if (oldest !== undefined) snapshots.delete(oldest)
+        }
+        return result
+      }).finally(() => { pending.delete(key) })
+      pending.set(key, next)
+      return next
+    },
   }
 }
 
-const fetchOverview = coalesce((key: Parameters<typeof api.marketOverview>[0]) => api.marketOverview(key))
-const fetchMap = coalesce((key: Parameters<typeof api.marketMap>[0]) => api.marketMap(key))
-const fetchStocks = coalesce((key: Parameters<typeof api.marketStocks>[0]) => api.marketStocks(key))
-const fetchBenchmarks = coalesce(() => api.quotes(benchmarks.map(({ symbol }) => symbol)))
-const fetchSample = coalesce(fetchMarketSample)
-const fetchHeadlines = coalesce(() => api.news())
+const overviewFeed = marketFeed(
+  (key: MarketExchange | undefined, signal) => api.marketOverview(key, signal),
+  quotesInterval,
+  (result) => result.data.status === 'unconfigured' || result.data.breadth.universeSize > 0,
+)
+const mapFeed = marketFeed((key: MarketExchange | undefined, signal) => api.marketMap(key, signal), quotesInterval)
+const stocksFeed = marketFeed((key: Parameters<typeof api.marketStocks>[0], signal) => api.marketStocks(key, signal), quotesInterval)
+const homeQuoteFeed = marketFeed((includeSample: boolean, signal) => api.marketHomeQuotes(signal, includeSample), quotesInterval,
+  (result) => Object.values(result.data.quotes).some((quote) => availableQuote(quote, true)))
+const headlinesFeed = marketFeed((_, signal) => api.news(undefined, signal), headlinesInterval)
+const homeWarmupDelays = [2000, 5000]
 
-function useMarketFeed<Key, T>(
+function useMarketFeed<Key, Data>(
   key: Key,
-  request: (key: Key) => Promise<Result<T>>,
-  interval: number,
+  feed: ReturnType<typeof marketFeed<Key, Data>>,
   enabled = true,
+  warming?: (result: Result<Data>, key: Key) => boolean,
 ) {
-  const [state, setState] = useState<{ key: Key; result?: Result<T>; error: boolean }>()
-  const current = enabled && state?.key === key ? state : undefined
+  const cacheKey = JSON.stringify(key) ?? ''
+  const [state, setState] = useState<{ key: string; result?: Result<Data>; error: boolean; refreshing: boolean }>()
+  const [retryCount, setRetryCount] = useState(0)
+  const current = enabled && state?.key === cacheKey ? state : undefined
+  const cached = enabled ? feed.read(cacheKey) : undefined
+  const result = current?.result ?? cached?.result
 
   useEffect(() => {
     if (!enabled) return
     let mounted = true
-    let lastRequest = -Infinity
+    let running = false
+    let lastRequest = retryCount === 0 ? (feed.read(cacheKey)?.receivedAt ?? -Infinity) : -Infinity
+    let warmups = 0
+    let warmupTimer: number | undefined
 
-    const refresh = () => {
-      const now = Date.now()
-      if (document.hidden || now - lastRequest < interval) return
-      lastRequest = now
-      void request(key).then(
-        (result) => {
-          if (mounted) setState({ key, result, error: false })
+    const refresh = (force = false) => {
+      if (document.hidden || running || (!force && Date.now() - lastRequest < feed.interval)) return
+      lastRequest = Date.now()
+      running = true
+      setState((previous) => ({
+        key: cacheKey,
+        result: previous?.key === cacheKey ? previous.result : undefined,
+        error: false,
+        refreshing: true,
+      }))
+      void feed.fetch(cacheKey, key).then(
+        (next) => {
+          running = false
+          if (!mounted) return
+          setState({ key: cacheKey, result: next, error: false, refreshing: false })
+          if (warming?.(next, key) && warmups < homeWarmupDelays.length) {
+            warmupTimer = window.setTimeout(() => refresh(true), homeWarmupDelays[warmups++])
+          }
         },
         () => {
-          if (mounted) setState((previous) => ({
-            key, result: previous && previous.key === key ? previous.result : undefined, error: true,
-          }))
+          running = false
+          if (mounted) setState({
+            key: cacheKey, result: feed.read(cacheKey)?.result, error: true, refreshing: false,
+          })
         },
       )
     }
 
+    const tick = () => refresh()
     refresh()
-    const timer = window.setInterval(refresh, interval)
-    document.addEventListener('visibilitychange', refresh)
+    const timer = window.setInterval(tick, feed.interval)
+    document.addEventListener('visibilitychange', tick)
     return () => {
       mounted = false
+      window.clearTimeout(warmupTimer)
       window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', refresh)
+      document.removeEventListener('visibilitychange', tick)
     }
-  }, [enabled, interval, key, request])
+  }, [cacheKey, enabled, feed, key, retryCount, warming])
 
-  return { data: current?.result?.data, result: current?.result, loading: enabled && !current, error: current?.error ?? false }
+  return {
+    data: result?.data, result,
+    loading: enabled && !result && (!current || current.refreshing),
+    error: current?.error ?? false,
+    refreshing: current?.refreshing ?? false,
+    retry: () => setRetryCount((previous) => previous + 1),
+  }
 }
 
-export function useMarketSample(enabled: boolean) {
-  return useMarketFeed(undefined, fetchSample, quotesInterval, enabled)
+export function marketMapProvider() {
+  return document.querySelector<HTMLMetaElement>('meta[name="market-map-provider"]')?.content
 }
 
-export function useMarketOverview(exchange?: MarketExchange) {
-  return useMarketFeed(exchange, fetchOverview, quotesInterval)
+function warmingHomeQuotes(result: Result<QuotesResponse>, includeSample: boolean) {
+  return result.stale || Object.values(result.data.quotes).filter((quote) => availableQuote(quote)).length < (includeSample ? 30 : 4)
+}
+
+export function useMarketOverview(exchange?: MarketExchange, enabled = true) {
+  return useMarketFeed(exchange, overviewFeed, enabled)
 }
 
 export function useMarketMap(exchange?: MarketExchange, enabled = true) {
-  return useMarketFeed(exchange, fetchMap, quotesInterval, enabled)
+  return useMarketFeed(exchange, mapFeed, enabled)
 }
 
 export function useMarketStocks(
@@ -95,16 +157,15 @@ export function useMarketStocks(
   enabled: boolean,
 ) {
   const query = useMemo(() => ({ exchange, sector, search, page, limit }), [exchange, sector, search, page, limit])
-  return useMarketFeed(query, fetchStocks, quotesInterval, enabled)
+  return useMarketFeed(query, stocksFeed, enabled)
 }
 
-export function marketBenchmarks(result?: Result<QuotesResponse>) {
+export function marketBenchmarks(result?: Result<QuotesResponse>, allowStale = false) {
   const quoteFor = (symbol: string): Quote | undefined => {
-    if (!result || result.stale || result.source === 'mock' || result.source === 'unavailable') return undefined
-    const quote = result.data.quotes?.[symbol]
-    return availableQuote(quote) ? quote : undefined
+    if (!result || (!allowStale && result.stale) || ['mock', 'unavailable'].includes(result.source)) return undefined
+    const quote = result.data.quotes[symbol]
+    return availableQuote(quote, allowStale) ? quote : undefined
   }
-
   return benchmarks.map((benchmark) => ({ ...benchmark, quote: quoteFor(benchmark.symbol) }))
 }
 
@@ -115,14 +176,25 @@ export function marketHeadlines(result?: Result<NewsItem[]>) {
   }).slice(0, 6)
 }
 
-export function useMarketPageExtras() {
-  const quotes = useMarketFeed(undefined, fetchBenchmarks, quotesInterval)
-  const news = useMarketFeed(undefined, fetchHeadlines, headlinesInterval)
+export function useMarketPageExtras(includeSample = true) {
+  const quotes = useMarketFeed(includeSample, homeQuoteFeed, true, warmingHomeQuotes)
+  const news = useMarketFeed(undefined, headlinesFeed)
+  const quoteSnapshot = quotes.result
+  const timestamps = Object.values(quotes.data?.quotes ?? {})
+    .flatMap(({ quote_fetched_at, quote_stale }) => quote_stale && quote_fetched_at ? [quote_fetched_at] : []).sort()
   return {
-    benchmarks: marketBenchmarks(quotes.result),
+    benchmarks: marketBenchmarks(quoteSnapshot, true),
     marketStatus: quotes.data?.market_status,
+    sample: useMemo(() => marketSample(quoteSnapshot), [quoteSnapshot]),
+    quotesAsOf: quoteSnapshot?.source !== 'unavailable' ? timestamps[0] ?? quoteSnapshot?.fetchedAt : undefined,
+    quotesStale: quotes.error || Boolean(quoteSnapshot?.stale) ||
+      Object.values(quotes.data?.quotes ?? {}).some((quote) => quote.quote_stale),
+    quotesLoading: quotes.loading,
+    quotesRefreshing: quotes.refreshing,
+    retryQuotes: quotes.retry,
     headlines: marketHeadlines(news.result),
     headlinesLoading: news.loading,
     headlinesError: news.error || news.result?.source === 'mock' || news.result?.source === 'unavailable',
+    retryHeadlines: news.retry,
   }
 }

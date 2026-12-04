@@ -15,6 +15,7 @@ export interface Quote {
   volume: number
   quote_source?: string
   quote_stale?: boolean
+  quote_fetched_at?: string
   // Populated client-side in pollQuotes with the batch fetchedAt timestamp so
   // KeyStats can show per-symbol staleness even if global quotesFetchedAt drifts.
   // All symbols in one poll batch share the same value (same fetch round-trip).

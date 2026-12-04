@@ -15,8 +15,8 @@ def _quote_data(sym: str, **options) -> dict:
     return price_data
 
 
-def fetch_quote(sym: str) -> dict:
-    price_data = _quote_data(sym)
+def fetch_quote(sym: str, **options) -> dict:
+    price_data = _quote_data(sym, **options)
     price = price_data.get("regularMarketPrice")
     if price is None:
         raise RuntimeError(f"no regularMarketPrice for {sym}")
@@ -39,9 +39,9 @@ def fetch_alert_quote(sym: str) -> dict:
             "previous_close": quote.get("regularMarketPreviousClose")}
 
 
-def fetch_history(sym: str, tf: str) -> list:
+def fetch_history(sym: str, tf: str, **options) -> list:
     period, interval = _TF_PERIOD.get(tf, ("3mo", "1d"))
-    t = Ticker(sym)
+    t = Ticker(sym, **options)
     df = t.history(period=period, interval=interval)
     if df is None or df.empty:
         raise RuntimeError(f"no history for {sym}")
@@ -144,11 +144,14 @@ def fetch_dividends(sym: str) -> list:
         return []
 
 
-def fetch_fundamentals(sym: str) -> dict:
-    t = Ticker(sym)
-    summary = t.summary_detail.get(sym, {})
-    keystats = t.key_stats.get(sym, {})
-    profile = t.asset_profile.get(sym, {})
+def fetch_fundamentals(sym: str, **options) -> dict:
+    t = Ticker(sym, **options)
+    modules = t.get_modules(["summaryDetail", "defaultKeyStatistics", "assetProfile"]).get(sym, {})
+    if not isinstance(modules, dict):
+        raise RuntimeError(f"no fundamentals for {sym}")
+    summary = modules.get("summaryDetail")
+    keystats = modules.get("defaultKeyStatistics")
+    profile = modules.get("assetProfile")
     if not isinstance(summary, dict) or not summary:
         raise RuntimeError(f"no fundamentals for {sym}")
     if not isinstance(keystats, dict):

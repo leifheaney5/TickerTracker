@@ -53,8 +53,8 @@ function normalizeWatchlist<T extends RawWatchlistItem>(items: T[]): Array<T & W
   return items.map(normalizeWatchlistItem)
 }
 
-async function get<T>(path: string): Promise<Result<T>> {
-  const r = await fetch(path, { credentials: 'include' })
+async function get<T>(path: string, signal?: AbortSignal): Promise<Result<T>> {
+  const r = await fetch(path, { credentials: 'include', signal })
   if (!r.ok) throw new ApiError(r.status, await r.json().catch(() => null), path)
   const env = (await r.json()) as Envelope<T>
   return { data: env.data, source: env.meta.source, stale: env.meta.stale, fetchedAt: env.meta.fetched_at }
@@ -73,26 +73,37 @@ async function send<T>(path: string, method: string, body?: unknown): Promise<Re
 }
 
 export const api = {
-  marketOverview: (exchange?: MarketExchange) =>
-    get<MarketOverviewResponse>(exchange ? `/api/market/overview?exchange=${exchange}` : '/api/market/overview'),
-  marketMap: (exchange?: MarketExchange) =>
-    get<MarketMapResponse>(exchange ? `/api/market/map?exchange=${exchange}` : '/api/market/map'),
+  marketOverview: (exchange?: MarketExchange, signal?: AbortSignal) =>
+    get<MarketOverviewResponse>(exchange ? `/api/market/overview?exchange=${exchange}` : '/api/market/overview', signal),
+  marketMap: (exchange?: MarketExchange, signal?: AbortSignal) =>
+    get<MarketMapResponse>(exchange ? `/api/market/map?exchange=${exchange}` : '/api/market/map', signal),
+  marketHomeQuotes: (signal?: AbortSignal, includeSample = true) =>
+    get<QuotesResponse>(includeSample ? '/api/market/home-quotes' : '/api/market/home-quotes?sample=0', signal),
   marketStocks: ({ exchange, sector, search, page, limit }: {
     exchange?: MarketExchange; sector?: string; search?: string; page: number; limit: number
-  }) => {
+  }, signal?: AbortSignal) => {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) })
     if (exchange) params.set('exchange', exchange)
     if (sector) params.set('sector', sector)
     if (search) params.set('search', search)
-    return get<MarketStocksResponse>(`/api/market/stocks?${params}`)
+    return get<MarketStocksResponse>(`/api/market/stocks?${params}`, signal)
   },
-  quotes: (syms: string[]) =>
-    get<QuotesResponse>(`/api/quotes?syms=${encodeURIComponent(syms.join(','))}`),
-  history: (sym: string, tf: Timeframe) =>
-    get<Bar[]>(`/api/history/${encodeURIComponent(sym)}?tf=${tf}`),
-  fundamentals: (sym: string) => get<Fundamentals>(`/api/fundamentals/${encodeURIComponent(sym)}`),
+  quotes: (syms: string[], signal?: AbortSignal, display = false) =>
+    get<QuotesResponse>(`/api/quotes?syms=${encodeURIComponent(syms.join(','))}${display ? '&display=1' : ''}`, signal),
+  history: (sym: string, tf: Timeframe, signal?: AbortSignal) =>
+    get<Bar[]>(`/api/history/${encodeURIComponent(sym)}?tf=${tf}&display=1`, signal),
+  historyBatch: (syms: string[], tf: Timeframe, signal?: AbortSignal) =>
+    get<Record<string, Bar[]>>(`/api/history?syms=${encodeURIComponent(syms.join(','))}&tf=${tf}`, signal),
+  fundamentals: (sym: string, signal?: AbortSignal) => get<Fundamentals>(`/api/fundamentals/${encodeURIComponent(sym)}`, signal),
+  fundamentalsBatch: (syms: string[], signal?: AbortSignal) =>
+    get<Record<string, Fundamentals>>(`/api/fundamentals?syms=${encodeURIComponent(syms.join(','))}`, signal),
   logos: (syms: string[]) => get<Record<string, string>>(`/api/logos?syms=${encodeURIComponent(syms.join(','))}`),
   search: (q: string) => get<SymbolHit[]>(`/api/search?q=${encodeURIComponent(q)}`),
+  authProviders: async (signal?: AbortSignal): Promise<{ google: boolean; apple: boolean }> => {
+    const response = await fetch('/api/auth/providers', { credentials: 'include', signal })
+    if (!response.ok) throw new ApiError(response.status, null, '/api/auth/providers')
+    return response.json()
+  },
   crypto: (limit?: number, watchIds?: string[]) => {
     const p = new URLSearchParams()
     if (limit) p.set('limit', String(limit))
@@ -103,11 +114,12 @@ export const api = {
   cryptoSearch: (q: string) =>
     get<CryptoSearchResult[]>(`/api/crypto/search?q=${encodeURIComponent(q)}`),
   fng: () => get<Fng>('/api/fng'),
-  news: (sym?: string) => get<NewsItem[]>(sym ? `/api/news?sym=${encodeURIComponent(sym)}` : '/api/news?market=1'),
-  ratings: (sym: string) => get<Ratings>(`/api/ratings/${encodeURIComponent(sym)}`),
-  pulse: (sym: string) => get<Pulse>(`/api/pulse/${encodeURIComponent(sym)}`),
-  pulseHistory: (sym: string) => get<PulsePoint[]>(`/api/pulse/${encodeURIComponent(sym)}/history`),
-  signalAlerts: (sym: string) => get<SignalAlerts>(`/api/pulse/${encodeURIComponent(sym)}/signals`),
+  news: (sym?: string, signal?: AbortSignal) =>
+    get<NewsItem[]>(sym ? `/api/news?sym=${encodeURIComponent(sym)}` : '/api/news?market=1', signal ?? AbortSignal.timeout(8000)),
+  ratings: (sym: string) => get<Ratings>(`/api/ratings/${encodeURIComponent(sym)}`, AbortSignal.timeout(8000)),
+  pulse: (sym: string) => get<Pulse>(`/api/pulse/${encodeURIComponent(sym)}`, AbortSignal.timeout(8000)),
+  pulseHistory: (sym: string) => get<PulsePoint[]>(`/api/pulse/${encodeURIComponent(sym)}/history`, AbortSignal.timeout(8000)),
+  signalAlerts: (sym: string) => get<SignalAlerts>(`/api/pulse/${encodeURIComponent(sym)}/signals`, AbortSignal.timeout(8000)),
 
   getWatchlist: async () => {
     const result = await get<RawWatchlistItem[]>('/api/watchlist')
@@ -147,7 +159,7 @@ export const api = {
   shareList: (id: number) =>
     send<{ token: string }>(`/api/watchlists/${id}/share`, 'POST'),
 
-  getSettings: () => get<Settings>('/api/settings'),
+  getSettings: (signal?: AbortSignal) => get<Settings>('/api/settings', signal),
   updateSettings: (b: Partial<Settings>) => send<Settings>('/api/settings', 'PATCH', b),
   getPriceAlertSettings: () => get<PriceAlertSettings>('/api/price-alerts/settings'),
   updatePriceAlertSettings: (settings: Pick<PriceAlertSettings, 'movers_threshold' | 'movers_email' | 'movers_discord' | 'movers_push'>) =>
@@ -178,7 +190,7 @@ export const api = {
     send<{ deleted: boolean }>(`/api/screens/${id}`, 'DELETE'),
 
   sentiment: (syms: string[]) =>
-    get<WatchlistSentiment>(`/api/sentiment?syms=${encodeURIComponent(syms.join(','))}`),
+    get<WatchlistSentiment>(`/api/sentiment?syms=${encodeURIComponent(syms.join(','))}`, AbortSignal.timeout(8000)),
 
   getBilling: () => get<BillingState>('/api/billing'),
   checkout: (interval: 'monthly' | 'annual') =>
