@@ -3,11 +3,11 @@
 // actions that call the API with graceful fallback to seeded values.
 
 import { create } from 'zustand'
-import { api, ApiError } from '../api/client'
+import { api, ApiError, type Result } from '../api/client'
 import type {
   Quote, Bar, Fundamentals, NewsItem, Ratings, WatchlistItem, Settings, Holding,
   CryptoResponse, Fng, Timeframe, AuthUser, WatchlistWithItems, WatchlistItemFull,
-  BillingState, EarningsRow, Pulse, PulsePoint, SignalAlerts,
+  BillingState, EarningsRow, Pulse, PulsePoint, QuotesResponse, SignalAlerts,
 } from '../api/types'
 import { UNIVERSE, DEFAULT_WATCH } from '../data/universe'
 import { reorderLists, moveItem, reorderWithinList, flattenActive } from './watchlistReducers'
@@ -55,15 +55,43 @@ let _alertHitSet = new Set<string>()
 // Symbols whose brand logo we've already requested this session (success or a
 // confirmed "no logo"), so repeated polls don't re-hit /api/logos for them.
 const logosAttempted = new Set<string>()
-const pendingRequests = new Map<string, Promise<void>>()
+const pendingRequests = new Map<string, Promise<unknown>>()
+const MARKET_READ_TIMEOUT_MS = 8_000
+const TICKER_QUOTE_TTL_MS = 30_000
+const MARKET_BATCH_SIZE = 6
+let nextQuoteRequest = 0
 
-function coalesce(key: string, task: () => Promise<void>): Promise<void> {
-  const existing = pendingRequests.get(key)
+function coalesce<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const existing = pendingRequests.get(key) as Promise<T> | undefined
   if (existing) return existing
   const pending = task().finally(() => pendingRequests.delete(key))
   pendingRequests.set(key, pending)
   return pending
 }
+
+async function coalesceRows(
+  symbols: string[],
+  keyFor: (symbol: string) => string,
+  fetchRows: (symbols: string[]) => Promise<void>,
+) {
+  const waiting: Promise<unknown>[] = []
+  const missing = symbols.filter((symbol) => {
+    const pending = pendingRequests.get(keyFor(symbol))
+    if (pending) waiting.push(pending)
+    return !pending
+  })
+  if (missing.length) {
+    const pending = fetchRows(missing).finally(() => {
+      for (const symbol of missing) pendingRequests.delete(keyFor(symbol))
+    })
+    for (const symbol of missing) pendingRequests.set(keyFor(symbol), pending)
+    waiting.push(pending)
+  }
+  await Promise.all(waiting)
+}
+
+type ReadStatus = 'loading' | 'ready' | 'unavailable'
+type MarketRead = { status: ReadStatus; fetchedAt?: string; checkedAt?: number; stale?: boolean }
 
 interface StoreState {
   // ── UI state (mirrors prototype state) ──
@@ -81,9 +109,12 @@ interface StoreState {
 
   // ── data caches keyed by symbol ──
   quotes: Record<string, Quote>
+  quoteMeta: Record<string, MarketRead & { request?: number }>
   marketStatus: string
   history: Record<string, Bar[]> // key `${sym}:${tf}`
+  historyMeta: Record<string, MarketRead>
   fundamentals: Record<string, Fundamentals>
+  fundamentalsStatus: Record<string, ReadStatus>
   logos: Record<string, string> // symbol → Finnhub brand-logo URL
   news: Record<string, NewsItem[]> // key sym or 'MARKET'
   newsLoaded: Record<string, boolean> // keys whose news fetch has completed
@@ -132,7 +163,7 @@ interface StoreState {
   removeFromList: (listId: number, sym: string) => Promise<void>
   updateListWatch: (listId: number, sym: string, fields: Partial<WatchlistItemFull>) => Promise<void>
   clearLimitError: () => void
-  loadSettings: () => Promise<void>
+  loadSettings: () => Promise<boolean>
   updateSettings: (fields: Partial<Settings>) => Promise<void>
   loadHoldings: () => Promise<void>
   loadBilling: () => Promise<void>
@@ -144,9 +175,12 @@ interface StoreState {
   addCryptoWatch: (coin: { id: string; symbol: string; name: string }) => Promise<void>
   removeCryptoWatch: (id: string) => Promise<void>
   loadFng: () => Promise<void>
-  pollQuotes: () => Promise<void>
-  loadHistory: (sym: string, tf: Timeframe) => Promise<void>
+  pollQuotes: (excludeSymbol?: string) => Promise<void>
+  loadTickerQuote: (sym: string, force?: boolean) => Promise<void>
+  loadHistory: (sym: string, tf: Timeframe, force?: boolean) => Promise<void>
+  loadHistoryBatch: (symbols: string[], tf: Timeframe, force?: boolean) => Promise<void>
   loadFundamentals: (sym: string) => Promise<void>
+  loadFundamentalsBatch: (symbols: string[], force?: boolean) => Promise<void>
   loadLogos: (syms: string[]) => Promise<void>
   loadNews: (sym?: string) => Promise<void>
   loadRatings: (sym: string) => Promise<void>
@@ -190,6 +224,119 @@ interface StoreState {
   watchSymbols: () => string[]
 }
 
+function usableQuote(quote: Quote | undefined, source: string): quote is Quote {
+  return Boolean(quote && !['mock', 'unavailable'].includes(quote.quote_source ?? source) &&
+    Number.isFinite(quote.price) && quote.price > 0 && Number.isFinite(quote.change_pct))
+}
+
+function applyQuoteResult({ data, source, stale, fetchedAt }: Result<QuotesResponse>, request: number) {
+  const updated: string[] = []
+  useStore.setState((state) => {
+    const quotes = { ...state.quotes }
+    const quoteMeta = { ...state.quoteMeta }
+    const flash = { ...state.flash }
+    for (const [symbol, quote] of Object.entries(data.quotes)) {
+      if (!usableQuote(quote, source)) continue
+      const previous = quotes[symbol]
+      const previousRequest = quoteMeta[symbol]?.request ?? 0
+      const quoteStale = quote.quote_stale ?? stale
+      const asOf = quote.quote_fetched_at || quote.fetchedAt || fetchedAt
+      if (previousRequest > request || Date.parse(previous?.fetchedAt ?? '') > Date.parse(asOf)) continue
+      if (previous && !previous.quote_stale && quoteStale) {
+        quoteMeta[symbol] = { ...quoteMeta[symbol], status: 'ready', stale: true }
+        continue
+      }
+      flash[symbol] = !previous || quote.price === previous.price ? null : quote.price > previous.price ? 'up' : 'down'
+      if (flash[symbol]) updated.push(symbol)
+      quotes[symbol] = { ...quote, fetchedAt: asOf, quote_stale: quoteStale }
+      quoteMeta[symbol] = { status: 'ready', request, stale: quoteStale, fetchedAt: asOf, checkedAt: Date.now() }
+    }
+    const newSession = !state.quotesFetchedAt || Date.parse(fetchedAt) >= Date.parse(state.quotesFetchedAt)
+    return {
+      quotes, quoteMeta, flash,
+      marketStatus: newSession && data.market_status ? data.market_status : state.marketStatus,
+      quotesFetchedAt: newSession ? fetchedAt : state.quotesFetchedAt,
+    }
+  })
+  if (updated.length) setTimeout(() => useStore.setState((state) => {
+    const flash = { ...state.flash }
+    for (const symbol of updated) if (state.quoteMeta[symbol]?.request === request) delete flash[symbol]
+    return { flash }
+  }), 650)
+}
+
+async function loadHistoryRows(symbols: string[], tf: Timeframe, single: boolean, force: boolean) {
+  const keyFor = (symbol: string) => `${symbol}:${tf}`
+  const { history, historyMeta } = useStore.getState()
+  const freshFor = tf === '1D' ? 60_000 : 300_000
+  const needed = [...new Set(symbols)].filter((symbol) => {
+    const key = keyFor(symbol)
+    const meta = historyMeta[key]
+    return force || !history[key]?.length || !meta?.checkedAt ||
+      Date.now() - meta.checkedAt >= (meta.stale ? 30_000 : freshFor)
+  })
+  for (let start = 0; start < needed.length; start += MARKET_BATCH_SIZE) {
+    await coalesceRows(needed.slice(start, start + MARKET_BATCH_SIZE), (symbol) => `history:${keyFor(symbol)}`, async (rows) => {
+      useStore.setState((state) => ({
+        historyMeta: { ...state.historyMeta, ...Object.fromEntries(rows.map((symbol) =>
+          [keyFor(symbol), { ...state.historyMeta[keyFor(symbol)], status: 'loading' as const }])) },
+      }))
+      const signal = AbortSignal.timeout(MARKET_READ_TIMEOUT_MS)
+      let result: Result<Record<string, Bar[]>> | undefined
+      try {
+        if (single) {
+          const reply = await api.history(rows[0], tf, signal)
+          result = { ...reply, data: { [rows[0]]: reply.data } }
+        } else result = await api.historyBatch(rows, tf, signal)
+      } catch { /* The status below distinguishes failure from loading. */ }
+      useStore.setState((state) => {
+        const nextHistory = { ...state.history }
+        const nextMeta = { ...state.historyMeta }
+        for (const symbol of rows) {
+          const key = keyFor(symbol)
+          const bars = result?.data[symbol]
+          if (result && bars?.length && !['mock', 'unavailable'].includes(result.source)) {
+            const previous = nextMeta[key]
+            const older = Date.parse(previous?.fetchedAt ?? '') > Date.parse(result.fetchedAt)
+            if (!nextHistory[key]?.length || (!older && (!result.stale || previous?.stale))) {
+              nextHistory[key] = bars
+              nextMeta[key] = { status: 'ready', stale: result.stale, fetchedAt: result.fetchedAt, checkedAt: Date.now() }
+            } else nextMeta[key] = { ...previous, status: 'ready', stale: Boolean(previous?.stale || result.stale), checkedAt: Date.now() }
+          } else nextMeta[key] = { ...nextMeta[key], status: 'unavailable', stale: Boolean(nextHistory[key]?.length), checkedAt: Date.now() }
+        }
+        return { history: nextHistory, historyMeta: nextMeta }
+      })
+    })
+  }
+}
+
+async function loadFundamentalRows(symbols: string[], single: boolean, force: boolean) {
+  const { fundamentals } = useStore.getState()
+  const needed = [...new Set(symbols)].filter((symbol) => force || !fundamentals[symbol])
+  for (let start = 0; start < needed.length; start += MARKET_BATCH_SIZE) {
+    await coalesceRows(needed.slice(start, start + MARKET_BATCH_SIZE), (symbol) => `fundamentals:${symbol}`, async (rows) => {
+      useStore.setState((state) => ({
+        fundamentalsStatus: { ...state.fundamentalsStatus, ...Object.fromEntries(rows.map((symbol) => [symbol, 'loading' as const])) },
+      }))
+      let values: Record<string, Fundamentals> = {}
+      try {
+        if (single) {
+          const result = await api.fundamentals(rows[0], AbortSignal.timeout(MARKET_READ_TIMEOUT_MS))
+          if (!['mock', 'unavailable'].includes(result.source)) values[rows[0]] = result.data
+        } else {
+          const result = await api.fundamentalsBatch(rows, AbortSignal.timeout(MARKET_READ_TIMEOUT_MS))
+          if (!['mock', 'unavailable'].includes(result.source)) values = result.data
+        }
+      } catch { /* Keep existing figures on refresh failure. */ }
+      useStore.setState((state) => ({
+        fundamentals: { ...state.fundamentals, ...values },
+        fundamentalsStatus: { ...state.fundamentalsStatus, ...Object.fromEntries(rows.map((symbol) =>
+          [symbol, values[symbol] ? 'ready' as const : 'unavailable' as const])) },
+      }))
+    })
+  }
+}
+
 const initialPath = typeof window === 'undefined' ? '/' : window.location.pathname
 
 export const useStore = create<StoreState>((set, get) => ({
@@ -206,9 +353,12 @@ export const useStore = create<StoreState>((set, get) => ({
   tickerFinder: null,
 
   quotes: {},
+  quoteMeta: {},
   marketStatus: 'Unknown',
   history: {},
+  historyMeta: {},
   fundamentals: {},
+  fundamentalsStatus: {},
   logos: {},
   news: {},
   newsLoaded: {},
@@ -254,9 +404,6 @@ export const useStore = create<StoreState>((set, get) => ({
       return { ok: false, twoFactor: true, token: j.token as string }
     }
     set({ currentUser: j.user ?? null })
-    // Re-fetch personalized data so the newly-logged-in user sees their own
-    // watchlist/settings/holdings without a page reload.
-    await get().loadWatchlists(); await get().loadSettings(); await get().loadHoldings(); await get().loadBilling()
     return { ok: true }
   },
   signup: async (email, password, name) => {
@@ -268,7 +415,8 @@ export const useStore = create<StoreState>((set, get) => ({
   },
   logout: async () => {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' })
-    set({ currentUser: null, watchlist: [], holdings: [], settings: null, billing: null })
+    _alertHitSet.clear()
+    set({ currentUser: null, watchlist: [], watchlists: [], holdings: [], settings: null, billing: null })
   },
   forgot: async (email) => {
     const r = await fetch('/api/auth/forgot', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })
@@ -349,12 +497,16 @@ export const useStore = create<StoreState>((set, get) => ({
     }
   },
 
-  loadWatchlists: () => coalesce('watchlists', async () => {
-    try {
-      const { data } = await api.getWatchlists()
-      set({ watchlists: data, watchlist: flattenActive(data) })
-    } catch { /* offline: keep existing */ }
-  }),
+  loadWatchlists: () => {
+    const userId = get().currentUser?.id
+    return coalesce(`watchlists:${userId}`, async () => {
+      try {
+        const { data } = await api.getWatchlists()
+        if (get().currentUser?.id !== userId) return
+        set({ watchlists: data, watchlist: flattenActive(data) })
+      } catch { /* offline: keep existing */ }
+    })
+  },
   createList: async (name) => {
     try {
       await api.createWatchlist(name)
@@ -422,19 +574,18 @@ export const useStore = create<StoreState>((set, get) => ({
   },
   clearLimitError: () => set({ lastLimitError: null }),
 
-  loadSettings: () => coalesce('settings', async () => {
-    try {
-      const { data } = await api.getSettings()
-      set({ settings: data })
-    } catch {
-      set({
-        settings: {
-          broker_connected: false, broker_name: '', live_updates: true,
-          alert_notifs: true, news_digest: false, hide_balances: false, currency: 'USD',
-        },
-      })
-    }
-  }),
+  loadSettings: async () => {
+    const userId = get().currentUser?.id
+    if (userId == null) return false
+    return coalesce(`settings:${userId}`, async () => {
+      try {
+        const { data } = await api.getSettings(AbortSignal.timeout(6_000))
+        if (get().currentUser?.id !== userId) return false
+        set({ settings: data })
+        return true
+      } catch { return false }
+    })
+  },
 
   updateSettings: async (fields) => {
     set((st) => ({ settings: st.settings ? { ...st.settings, ...fields } : st.settings }))
@@ -500,35 +651,29 @@ export const useStore = create<StoreState>((set, get) => ({
     } catch { /* leave null */ }
   }),
 
-  pollQuotes: async () => {
-    const syms = get().watchSymbols()
-    const selected = get().selected
-    const all = Array.from(new Set([...syms, selected])).filter(Boolean)
+  pollQuotes: async (excludeSymbol) => {
+    const { currentUser: account, watchlist: tracked } = get()
+    const userId = account?.id
+    const stocks = account ? tracked.filter((item) => item.kind !== 'crypto').map((item) => item.symbol) : DEFAULT_WATCH
+    const needsAlertQuote = tracked.some((item) => item.symbol === excludeSymbol && item.alert_active)
+    const all = [...new Set(stocks)].filter((symbol) => symbol && (needsAlertQuote || symbol !== excludeSymbol)).slice(0, 60)
     if (!all.length) return
     return coalesce(`quotes:${all.slice().sort().join(',')}`, async () => {
-      // Fire-and-forget: ensure brand logos exist for everything currently visible.
-      get().loadLogos(all)
+      const request = ++nextQuoteRequest
+      void get().loadLogos(all)
       try {
-      const { data, fetchedAt } = await api.quotes(all)
-      const prev = get().quotes
-      const flash: Record<string, 'up' | 'down' | null> = {}
-      // Stamp each quote with the batch fetchedAt so KeyStats can show per-symbol
-      // staleness. All symbols in one poll round share the same value.
-      const stamped: typeof data.quotes = {}
-      for (const sym of Object.keys(data.quotes)) {
-        const old = prev[sym]?.price
-        const now = data.quotes[sym].price
-        flash[sym] = old === undefined ? null : now > old ? 'up' : now < old ? 'down' : null
-        stamped[sym] = { ...data.quotes[sym], fetchedAt }
-      }
-      set({ quotes: { ...prev, ...stamped }, marketStatus: data.market_status, flash, quotesFetchedAt: fetchedAt })
-      // clear flash after the prototype's ~650ms window
-      setTimeout(() => set({ flash: {} }), 650)
-      // Detect alert crossings and push in-app toasts on first transition.
-      const { watchlist: wl } = get()
-      if (wl.length > 0) {
-        const mergedQuotes = { ...prev, ...data.quotes }
-        const { newHits, nextHitSet } = detectAlertCrossings(_alertHitSet, wl, mergedQuotes)
+        const result = await api.quotes(all, AbortSignal.timeout(MARKET_READ_TIMEOUT_MS), true)
+        applyQuoteResult(result, request)
+        const { currentUser, watchlist } = get()
+        if (currentUser?.id !== userId || !watchlist.length) return
+        const arrived = Object.fromEntries(Object.entries(result.data.quotes).filter(([, quote]) =>
+          usableQuote(quote, result.source) && !(quote.quote_stale ?? result.stale)))
+        const { newHits, nextHitSet } = detectAlertCrossings(_alertHitSet, watchlist, arrived)
+        for (const item of watchlist) {
+          if (item.alert_active && item.alert_price > 0 && !arrived[item.symbol] && _alertHitSet.has(item.symbol)) {
+            nextHitSet.add(item.symbol)
+          }
+        }
         _alertHitSet = nextHitSet
         const { pushToast } = useToastStore.getState()
         for (const hit of newHits) {
@@ -538,33 +683,44 @@ export const useStore = create<StoreState>((set, get) => ({
             { kind: 'alert' },
           )
         }
+      } catch { /* Keep last known quotes. */ }
+      finally {
+        set((state) => {
+          const missing = all.filter((symbol) => !state.quotes[symbol] && !state.quoteMeta[symbol]?.status)
+          if (!missing.length) return state
+          return { quoteMeta: { ...state.quoteMeta, ...Object.fromEntries(missing
+            .map((symbol) => [symbol, { status: 'unavailable' as const }])) } }
+        })
       }
-    } catch {
-      // keep last-known quotes; symbols without one render a skeleton (hasQuote=false)
-    }
     })
   },
 
-  loadHistory: async (sym, tf) => {
-    const key = `${sym}:${tf}`
-    if (get().history[key]) return
-    return coalesce(`history:${key}`, async () => {
+  loadTickerQuote: async (symbol, force = false) => {
+    const cached = get().quoteMeta[symbol]
+    if (!force && cached?.status === 'ready' && !cached.stale && cached.checkedAt &&
+      Date.now() - cached.checkedAt < TICKER_QUOTE_TTL_MS) return
+    return coalesce(`ticker-quote:${symbol}`, async () => {
+      const request = ++nextQuoteRequest
+      set((state) => ({ quoteMeta: { ...state.quoteMeta, [symbol]: { ...state.quoteMeta[symbol], status: 'loading' } } }))
       try {
-        const { data } = await api.history(sym, tf)
-        set((st) => ({ history: { ...st.history, [key]: data } }))
-      } catch { /* no history → chart renders a skeleton until a later load succeeds */ }
+        const result = await api.quotes([symbol], AbortSignal.timeout(MARKET_READ_TIMEOUT_MS), true)
+        applyQuoteResult(result, request)
+        if (usableQuote(result.data.quotes[symbol], result.source) && get().quoteMeta[symbol]?.status === 'ready') return
+      } catch { /* Mark the selected quote unavailable below. */ }
+      set((state) => {
+        const previous = state.quoteMeta[symbol]
+        if (previous?.request && previous.request > request) return state
+        return { quoteMeta: { ...state.quoteMeta, [symbol]: {
+          ...previous, status: 'unavailable', stale: Boolean(state.quotes[symbol]), checkedAt: Date.now(),
+        } } }
+      })
     })
   },
 
-  loadFundamentals: async (sym) => {
-    if (get().fundamentals[sym]) return
-    return coalesce(`fundamentals:${sym}`, async () => {
-      try {
-        const { data } = await api.fundamentals(sym)
-        set((st) => ({ fundamentals: { ...st.fundamentals, [sym]: data } }))
-      } catch { /* no fundamentals → cells render a skeleton until a later load succeeds */ }
-    })
-  },
+  loadHistory: (sym, tf, force = false) => loadHistoryRows([sym], tf, true, force),
+  loadHistoryBatch: (symbols, tf, force = false) => loadHistoryRows(symbols, tf, false, force),
+  loadFundamentals: (sym) => loadFundamentalRows([sym], true, false),
+  loadFundamentalsBatch: (symbols, force = false) => loadFundamentalRows(symbols, false, force),
 
   loadLogos: async (syms) => {
     // Fetch brand logos only for symbols we haven't tried yet (logos are stable,
@@ -682,8 +838,8 @@ export const useStore = create<StoreState>((set, get) => ({
   // (not stale seed values).
   watchSymbols: () => {
     const st = get()
-    if (st.currentUser && st.watchlist.length) {
-      return st.watchlist.slice().sort((a, b) => a.position - b.position).map((w) => w.symbol)
+    if (st.currentUser) {
+      return st.watchlist.filter((item) => item.kind !== 'crypto').sort((a, b) => a.position - b.position).map((w) => w.symbol)
     }
     return DEFAULT_WATCH.slice()
   },

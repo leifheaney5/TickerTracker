@@ -30,10 +30,11 @@ export async function mockMarket(page: Page, unconfigured = false) {
 
     if (pathname === '/api/auth/me') return route.fulfill({ json: { user: null } })
     if (pathname === '/api/auth/providers') return route.fulfill({ json: { google: false, apple: false } })
-    if (pathname === '/api/quotes') {
+    if (pathname === '/api/quotes' || pathname === '/api/market/home-quotes') {
       const requested = searchParams.get('syms')?.split(',') ?? []
       const sample = { AAPL: { price: 120, change_pct: 2.1, volume: 2000000, quote_source: 'yahoo', quote_stale: false } }
-      const quotes = Object.fromEntries(Object.entries({ ...benchmarks, ...sample }).filter(([symbol]) => requested.includes(symbol)))
+      const quotes = Object.fromEntries(Object.entries({ ...benchmarks, ...sample })
+        .filter(([symbol]) => pathname === '/api/market/home-quotes' || requested.includes(symbol)))
       return data({ quotes, market_status: 'After-Hours' })
     }
     if (pathname === '/api/fng') return data({ value: 62, label: 'Greed' })

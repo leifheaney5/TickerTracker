@@ -54,11 +54,11 @@ async function mockBootstrap(page: Parameters<Parameters<typeof test.beforeEach>
 
   // Fundamentals — AAPL with a real P/E; no extended ratio fields in the payload
   // (they don't exist on the backend yet — the fix renders '—' for them).
-  await page.route('**/api/fundamentals/**', (route) =>
+  await page.route('**/api/fundamentals?*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: envelope(AAPL_FUNDAMENTALS),
+      body: envelope({ AAPL: AAPL_FUNDAMENTALS }),
     }),
   )
 
