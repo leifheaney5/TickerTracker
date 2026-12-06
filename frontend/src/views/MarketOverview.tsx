@@ -144,10 +144,13 @@ function Sectors({ sectors, loading }: { sectors: MarketOverviewResponse['sector
   )
 }
 
-function Headlines({ headlines, headlinesLoading, headlinesError, retryHeadlines }: Pick<PageExtras, 'headlines' | 'headlinesLoading' | 'headlinesError' | 'retryHeadlines'>) {
+function Headlines({ headlines, headlinesLoading, headlinesError, headlinesStale, retryHeadlines }: Pick<PageExtras, 'headlines' | 'headlinesLoading' | 'headlinesError' | 'headlinesStale' | 'retryHeadlines'>) {
   return (
     <section className="market-panel" aria-labelledby="home-headlines-title">
-      <div className="market-panel-heading"><h2 id="home-headlines-title">Market headlines</h2></div>
+      <div className="market-panel-heading">
+        <h2 id="home-headlines-title">Market headlines</h2>
+        {headlinesStale && headlines.length > 0 && <span className="market-muted" role="status">Cached headlines</span>}
+      </div>
       {headlines.length > 0 ? (
         <ul className="market-news-list">
           {headlines.map(({ url, headline, source, datetime }, index) => (

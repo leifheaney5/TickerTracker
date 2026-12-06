@@ -5,6 +5,8 @@ The moat logic is a PURE detector that, given a symbol's current signal context,
 of named, explainable conditions that are active. Each condition states WHICH signals fired and
 why — honest by construction (no opaque "buy/sell"). These tests pin the detection rules.
 """
+import pytest
+
 import services.signal_alerts as sa
 
 
@@ -75,3 +77,26 @@ def test_conditions_are_explainable():
     assert len(conds) >= 2
     for c in conds:
         assert c["key"] and c["title"] and c["detail"]
+
+
+@pytest.mark.parametrize(("source", "symbol", "stale", "active"), [
+    ("mock", "AAA", False, False),
+    ("finnhub", "MKT", False, False),
+    ("finnhub", "AAA", True, False),
+    ("finnhub", "AAA", False, True),
+])
+def test_signal_alert_requires_verified_ticker_news(monkeypatch, source, symbol, stale, active):
+    monkeypatch.setattr(sa.pulse, "compute_pulse", lambda sym: {"price": 108, "band": "Neutral"})
+    monkeypatch.setattr(sa.history_svc, "get_history", lambda sym, tf: ([], "yahoo"))
+    monkeypatch.setattr(sa.ratings_svc, "get_ratings", lambda sym: ({}, "finnhub"))
+    monkeypatch.setattr(sa.signal_history, "get_signal_history", lambda sym, days: [
+        {"price": 100, "band": "Neutral"}, {"price": 108, "band": "Neutral"},
+    ])
+    monkeypatch.setattr(
+        sa.news_svc, "get_news_with_status",
+        lambda sym: ([{"symbol": symbol, "sentiment": "Bearish"}], source, stale),
+    )
+
+    conditions = _keys(sa.evaluate_signal_alerts("AAA")["conditions"])
+
+    assert conditions == ({"price_sentiment_divergence"} if active else set())

@@ -397,7 +397,7 @@ def fng_route():
     return envelope(data, source=source)
 
 
-from services.news import get_news, watchlist_sentiment
+from services.news import get_news_with_status, watchlist_sentiment
 from services.ratings import get_ratings
 from services.earnings import get_earnings
 
@@ -409,8 +409,8 @@ def news_route():
         sym = sym.upper()
         if not valid_symbol(sym):
             return envelope({"error": "invalid symbol"}), 400
-    data, source = get_news(sym)  # sym None → market news
-    return envelope(data, source=source)
+    data, source, stale = get_news_with_status(sym)  # sym None → market news
+    return envelope(data, source=source, stale=stale)
 
 
 @app.route("/api/sentiment")
@@ -419,7 +419,7 @@ def sentiment_route():
     syms = [s.strip().upper() for s in raw.split(",") if s.strip()]
     syms = [s for s in syms if valid_symbol(s)]
     result = watchlist_sentiment(syms)
-    return envelope(result, source="finnhub")
+    return envelope(result, source="composite", stale=result["stale"])
 
 
 @app.route("/api/earnings")

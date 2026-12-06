@@ -11,7 +11,7 @@ const benchmarks = [
 ]
 
 const quotesInterval = 2 * 60_000
-const headlinesInterval = 15 * 60_000
+const headlinesInterval = 10 * 60_000
 
 function marketFeed<Key, Data>(
   request: (key: Key, signal: AbortSignal) => Promise<Result<Data>>,
@@ -194,6 +194,7 @@ export function useMarketPageExtras(includeSample = true) {
     retryQuotes: quotes.retry,
     headlines: marketHeadlines(news.result),
     headlinesLoading: news.loading,
+    headlinesStale: news.error || Boolean(news.result?.stale),
     headlinesError: news.error || news.result?.source === 'mock' || news.result?.source === 'unavailable',
     retryHeadlines: news.retry,
   }

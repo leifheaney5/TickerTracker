@@ -125,6 +125,46 @@ describe('loadEarnings', () => {
   })
 })
 
+describe('loadNews stale provenance', () => {
+  beforeEach(() => {
+    useStore.setState({ news: {}, newsLoaded: {}, newsStale: {} })
+  })
+
+  it('retains a stale cache marker from the news envelope', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [{
+          source: 'Reuters', datetime: '4h ago', published_at: '2026-11-15T12:00:00Z',
+          retrieved_at: '2026-11-15T12:01:00Z', sentiment: 'Bullish', headline: 'Apple results',
+          url: 'https://example.com/news', symbol: 'AAPL',
+        }],
+        meta: { source: 'finnhub', stale: true, fetched_at: '2026-11-15T13:00:00Z' },
+      }),
+    }) as never
+
+    await useStore.getState().loadNews('AAPL')
+
+    expect(useStore.getState().newsLoaded.AAPL).toBe(true)
+    expect(useStore.getState().newsStale.AAPL).toBe(true)
+    expect(useStore.getState().news.AAPL[0].published_at).toBe('2026-11-15T12:00:00Z')
+  })
+
+  it('clears a prior stale marker when a fresh response arrives', async () => {
+    useStore.setState({ newsStale: { MSFT: true } })
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        data: [], meta: { source: 'finnhub', stale: false, fetched_at: '2026-11-15T13:00:00Z' },
+      }),
+    }) as never
+
+    await useStore.getState().loadNews('MSFT')
+
+    expect(useStore.getState().newsStale.MSFT).toBe(false)
+  })
+})
+
 describe('logos store', () => {
   beforeEach(() => {
     useStore.setState({ logos: {} })

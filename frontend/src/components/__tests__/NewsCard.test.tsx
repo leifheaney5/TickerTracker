@@ -8,6 +8,7 @@ beforeEach(() => {
     selected: 'AAPL',
     news: {},
     newsLoaded: {},
+    newsStale: {},
     loadNews: vi.fn(),
   } as any)
 })
@@ -28,6 +29,7 @@ describe('NewsCard', () => {
         ],
       },
       newsLoaded: { AAPL: true },
+      newsStale: {},
       loadNews: vi.fn(),
     } as any)
 
@@ -41,6 +43,7 @@ describe('NewsCard', () => {
       selected: 'AAPL',
       news: {},
       newsLoaded: {},
+      newsStale: {},
       loadNews: vi.fn(),
     } as any)
 
@@ -53,10 +56,30 @@ describe('NewsCard', () => {
       selected: 'AAPL',
       news: { AAPL: [] },
       newsLoaded: { AAPL: true },
+      newsStale: {},
       loadNews: vi.fn(),
     } as any)
 
     render(<NewsCard />)
     expect(screen.getByText('No recent news for this ticker.')).toBeInTheDocument()
+  })
+
+  it('labels cached headlines when the latest provider refresh failed', () => {
+    useStore.setState({
+      selected: 'AAPL',
+      news: { AAPL: [{
+        headline: 'Apple results', source: 'Reuters', datetime: '4h', url: 'https://example.com',
+        sentiment: 'Bullish', published_at: '2026-11-15T12:00:00Z', retrieved_at: '2026-11-15T12:01:00Z',
+      }] },
+      newsLoaded: { AAPL: true },
+      newsStale: { AAPL: true },
+      loadNews: vi.fn(),
+    } as any)
+
+    render(<NewsCard />)
+    expect(screen.getByRole('status')).toHaveTextContent('Showing cached news')
+    expect(screen.getByText('Reuters · 4h')).toHaveAttribute(
+      'title', 'Published 2026-11-15T12:00:00Z\nRetrieved 2026-11-15T12:01:00Z',
+    )
   })
 })

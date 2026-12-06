@@ -33,8 +33,10 @@ def _patch(monkeypatch, *, closes, fundamentals, ratings, news):
                         lambda sym: (fundamentals, "yahoo"))
     monkeypatch.setattr(pulse.ratings_svc, "get_ratings",
                         lambda sym: (ratings, "finnhub"))
-    monkeypatch.setattr(pulse.news_svc, "get_news",
-                        lambda sym=None: (news, "finnhub"))
+    monkeypatch.setattr(
+        pulse.news_svc, "get_news_with_status",
+        lambda sym: ([{"symbol": sym, **item} for item in news], "finnhub", False),
+    )
 
 
 _BULL_FUND = {"week52_low": 1.0, "week52_high": 260.0, "pe": 20.0, "eps": 5.0}
@@ -126,13 +128,31 @@ def test_missing_component_is_omitted_and_renormalized(monkeypatch):
     def _boom(sym=None):
         raise RuntimeError("news provider down")
 
-    monkeypatch.setattr(pulse.news_svc, "get_news", _boom)
+    monkeypatch.setattr(pulse.news_svc, "get_news_with_status", _boom)
     out = pulse.compute_pulse("AAA")
     keys = {c["key"] for c in out["components"]}
     assert "sentiment" not in keys          # omitted, not faked
     assert 0 <= out["score"] <= 100         # still computes from remaining components
     # weights of present components renormalize to ~1.0
     assert sum(c["weight"] for c in out["components"]) == pytest.approx(1.0, abs=1e-6)
+
+
+@pytest.mark.parametrize(("source", "symbol", "stale"), [
+    ("mock", "AAA", False),
+    ("finnhub", "MKT", False),
+    ("finnhub", "AAA", True),
+])
+def test_unverified_news_does_not_affect_pulse(monkeypatch, source, symbol, stale):
+    _patch(monkeypatch, closes=[], fundamentals={}, ratings={}, news=[])
+    monkeypatch.setattr(
+        pulse.news_svc, "get_news_with_status",
+        lambda sym: ([{"symbol": symbol, "sentiment": "Bullish"}], source, stale),
+    )
+
+    out = pulse.compute_pulse("AAA")
+
+    assert out["components"] == []
+    assert out["score"] == 50.0
 
 
 def test_empty_history_still_returns_score(monkeypatch):
