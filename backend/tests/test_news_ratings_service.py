@@ -16,7 +16,9 @@ def test_news_uses_provider(monkeypatch):
                "headline": "x", "url": "u", "symbol": "AAPL"}]
     monkeypatch.setattr(news, "fetch_news", lambda sym: sample)
     items, source = news.get_news("AAPL")
-    assert items == sample and source == "finnhub"
+    assert items[0]["headline"] == sample[0]["headline"] and source == "finnhub"
+    assert items[0]["published_at"] is None
+    assert items[0]["retrieved_at"] is None
 
 
 def test_ratings_fallback_to_mock(monkeypatch):

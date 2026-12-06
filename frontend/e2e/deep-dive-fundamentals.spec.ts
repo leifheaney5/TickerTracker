@@ -170,4 +170,23 @@ test.describe('Deep Dive — Fundamentals tab (/deep-dive)', () => {
       await expect(page.getByText(header, { exact: true }).first()).toBeVisible()
     }
   })
+
+  test('shows missing sentiment coverage without displaying a watchlist mood', async ({ page }) => {
+    await page.route('**/api/sentiment?syms=AAPL', (route) => route.fulfill({
+      json: {
+        data: {
+          bullish: 0, bearish: 0, neutral: 0, total: 0, mood: 'Neutral', stale: true,
+          coverage: [{
+            symbol: 'AAPL', status: 'stale', source: 'finnhub',
+            ticker_articles: 0, market_fallback_articles: 0, stale_articles: 2,
+          }],
+        },
+        meta: { source: 'composite', stale: true, fetched_at: '' },
+      },
+    }))
+    await new DeepDivePage(page).goto()
+
+    await expect(page.getByRole('status').getByText('1 ticker has cached headlines')).toBeVisible()
+    await expect(page.getByText('Watchlist mood', { exact: false })).toHaveCount(0)
+  })
 })

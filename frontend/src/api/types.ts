@@ -131,6 +131,10 @@ export type Sentiment = 'Bullish' | 'Bearish' | 'Neutral'
 export interface NewsItem {
   source: string
   datetime: string
+  /** Source publication time in UTC; null when the provider did not supply it. */
+  published_at?: string | null
+  /** Provider fetch time in UTC; null for seeded/mock or legacy rows. */
+  retrieved_at?: string | null
   sentiment: Sentiment
   headline: string
   url: string
@@ -357,6 +361,15 @@ export interface WatchlistSentiment {
   neutral: number
   total: number
   mood: string
+  stale?: boolean
+  coverage?: Array<{
+    symbol: string
+    status: 'available' | 'no_results' | 'unavailable' | 'stale'
+    source: string
+    ticker_articles: number
+    market_fallback_articles: number
+    stale_articles: number
+  }>
 }
 
 // ── Dividends ────────────────────────────────────────────────────────────────
