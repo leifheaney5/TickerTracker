@@ -15,7 +15,10 @@ def test_symbol_with_no_news_falls_back_to_market(monkeypatch):
     monkeypatch.setattr(news_svc, "fetch_news", fake_fetch)
     items, source = news_svc.get_news("NVDA")
     assert source == "finnhub"
-    assert items == market_items  # empty company news -> market news
+    assert items[0]["headline"] == market_items[0]["headline"]  # empty company news -> market news
+    assert items[0]["symbol"] == "MKT"
+    assert items[0]["published_at"] is None
+    assert items[0]["retrieved_at"] is None
 
 
 def test_symbol_with_news_keeps_its_own(monkeypatch):
@@ -26,7 +29,9 @@ def test_symbol_with_news_keeps_its_own(monkeypatch):
     monkeypatch.setattr(news_svc, "fetch_news",
                         lambda sym=None: list(sym_items) if sym else [])
     items, source = news_svc.get_news("NVDA")
-    assert items == sym_items  # has its own news, no fallback
+    assert items[0]["headline"] == sym_items[0]["headline"]  # has its own news, no fallback
+    assert items[0]["published_at"] is None
+    assert items[0]["retrieved_at"] is None
 
 
 def test_market_news_unaffected(monkeypatch):
@@ -36,4 +41,7 @@ def test_market_news_unaffected(monkeypatch):
     monkeypatch.setattr(news_svc, "fetch_news",
                         lambda sym=None: market if sym is None else [])
     items, _ = news_svc.get_news(None)
-    assert items == market
+    assert items[0]["headline"] == market[0]["headline"]
+    assert items[0]["symbol"] == "MKT"
+    assert items[0]["published_at"] is None
+    assert items[0]["retrieved_at"] is None

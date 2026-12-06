@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Added source publication and retrieval times to news and labeled cached headlines.
+- Based watchlist mood, Pulse headline sentiment, and ticker news signals on fresh ticker-specific headlines. The watchlist shows coverage gaps for stale or unavailable data.
+- Aligned company and market news with the documented 10-minute cache.
 - Prioritized ticker prices and charts, deferred secondary panels, and batched visible watchlist and At-a-Glance market data.
 - Added cache-first market display requests with timestamps, background refresh, and retry states for unavailable data. Split frontend code by page and enabled long-lived caching for versioned assets.
 - Embedded Finviz's All Stocks heatmap on Home and Map when no native full-market feed is configured, with separate coverage labels for sample market statistics.

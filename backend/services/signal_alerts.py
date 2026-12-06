@@ -112,7 +112,7 @@ def evaluate_signal_alerts(sym) -> dict:
     ratings = _safe(lambda: ratings_svc.get_ratings(sym)[0], default={}) or {}
     target_mean = (ratings.get("target") or {}).get("mean")
 
-    news_items = _safe(lambda: news_svc.get_news(sym)[0], default=[]) or []
+    news_items = _safe(lambda: news_svc.get_ticker_news(sym), default=[]) or []
     sentiment = _sentiment_mood(news_items)
 
     # recent return over the snapshot history (price-based), if we have >= 2 points
