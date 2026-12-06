@@ -118,6 +118,7 @@ interface StoreState {
   logos: Record<string, string> // symbol → Finnhub brand-logo URL
   news: Record<string, NewsItem[]> // key sym or 'MARKET'
   newsLoaded: Record<string, boolean> // keys whose news fetch has completed
+  newsStale: Record<string, boolean> // provider refresh failed and cached news was served
   ratings: Record<string, Ratings>
   pulse: Record<string, Pulse>
   pulseHistory: Record<string, PulsePoint[]>
@@ -362,6 +363,7 @@ export const useStore = create<StoreState>((set, get) => ({
   logos: {},
   news: {},
   newsLoaded: {},
+  newsStale: {},
   ratings: {},
   pulse: {},
   pulseHistory: {},
@@ -742,8 +744,8 @@ export const useStore = create<StoreState>((set, get) => ({
     if (get().newsLoaded[key]) return // already fetched (even if it returned 0 items)
     return coalesce(`news:${key}`, async () => {
       try {
-        const { data } = await api.news(sym)
-        set((st) => ({ news: { ...st.news, [key]: data }, newsLoaded: { ...st.newsLoaded, [key]: true } }))
+        const { data, stale } = await api.news(sym)
+        set((st) => ({ news: { ...st.news, [key]: data }, newsStale: { ...st.newsStale, [key]: stale }, newsLoaded: { ...st.newsLoaded, [key]: true } }))
       } catch { set((st) => ({ newsLoaded: { ...st.newsLoaded, [key]: true } })) }
     })
   },

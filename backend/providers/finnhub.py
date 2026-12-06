@@ -1,5 +1,6 @@
 import os
 import datetime as dt
+import math
 import requests
 
 _BASE = "https://finnhub.io/api/v1"
@@ -119,13 +120,30 @@ def search_symbols(query: str) -> list:
     return out[:20]
 
 
-def _ago(ts):
+def _unix_datetime(ts):
+    if type(ts) not in (int, float):
+        return None
     try:
-        delta = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromtimestamp(ts, dt.timezone.utc)
-        h = int(delta.total_seconds() // 3600)
-        return f"{h}h ago" if h >= 1 else f"{int(delta.total_seconds() // 60)}m ago"
-    except Exception:
+        if not math.isfinite(ts) or ts <= 0:
+            return None
+        return dt.datetime.fromtimestamp(ts, dt.timezone.utc)
+    except (OverflowError, OSError, TypeError, ValueError):
+        return None
+
+
+def _utc_iso(ts):
+    value = _unix_datetime(ts)
+    return value.isoformat(timespec="seconds").replace("+00:00", "Z") if value else None
+
+
+def _ago(ts):
+    published = _unix_datetime(ts)
+    if published is None:
         return "recently"
+    delta = dt.datetime.now(dt.timezone.utc) - published
+    minutes = max(0, int(delta.total_seconds() // 60))
+    hours = minutes // 60
+    return f"{hours}h ago" if hours >= 1 else f"{minutes}m ago"
 
 
 def _sentiment(article):
@@ -150,6 +168,7 @@ def fetch_news(sym=None) -> list:
     # Pull a wider candidate pool so the service can select a genuinely mixed
     # publisher set instead of whatever source dominates the first page.
     rows = r.json()[:60]
+    retrieved_at = dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z")
     out = []
     for a in rows:
         url = a.get("url", "") or ""
@@ -160,6 +179,8 @@ def fetch_news(sym=None) -> list:
         out.append({
             "source": a.get("source", "—"),
             "datetime": _ago(a.get("datetime", 0)),
+            "published_at": _utc_iso(a.get("datetime")),
+            "retrieved_at": retrieved_at,
             "sentiment": _sentiment(a),
             "headline": a.get("headline", ""),
             "url": url,

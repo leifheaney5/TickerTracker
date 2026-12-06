@@ -152,7 +152,7 @@ def _compute_pulse(sym):
         history_future = pool.submit(_safe, lambda: history_svc.get_history(sym, "1Y")[0], [])
         fund_future = pool.submit(_safe, lambda: fundamentals_svc.get_fundamentals(sym)[0], {})
         ratings_future = pool.submit(_safe, lambda: ratings_svc.get_ratings(sym)[0], {})
-        news_future = pool.submit(_safe, lambda: news_svc.get_news(sym)[0], [])
+        news_future = pool.submit(_safe, lambda: news_svc.get_ticker_news(sym), [])
         bars = history_future.result() or []
         fund = fund_future.result() or {}
         ratings = ratings_future.result() or {}

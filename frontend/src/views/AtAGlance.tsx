@@ -127,6 +127,15 @@ export function AtAGlance({ initialSub = 'overview' }: { initialSub?: Sub }) {
   }, [sortNeedsFundamentals, primaryReady, nearbyKey, symbolsKey, loadFundamentalsBatch])
 
   const sentiment = mood?.key === symbolsKey ? mood.value : null
+  const sentimentCoverage = sentiment?.coverage ?? []
+  const unavailable = sentimentCoverage.filter((row) => row.status === 'unavailable').length
+  const stale = sentimentCoverage.filter((row) => row.status === 'stale').length
+  const empty = sentimentCoverage.filter((row) => row.status === 'no_results').length
+  const coverageNote = [
+    unavailable > 0 && `${unavailable} ${unavailable === 1 ? 'source' : 'sources'} unavailable`,
+    stale > 0 && `${stale} ${stale === 1 ? 'ticker has' : 'tickers have'} cached headlines`,
+    empty > 0 && `${empty} ${empty === 1 ? 'ticker' : 'tickers'} without company headlines`,
+  ].filter(Boolean).join(' · ')
   useEffect(() => {
     if (!symbolsKey || !primaryReady || sentiment) return
     let active = true
@@ -214,6 +223,11 @@ export function AtAGlance({ initialSub = 'overview' }: { initialSub?: Sub }) {
             }}>
               Watchlist mood: {sentiment.mood} ({sentiment.bullish}▲ / {sentiment.bearish}▼)
             </div>
+          )}
+          {sentiment && (coverageNote || (sentiment.total === 0 && sentimentCoverage.length > 0)) && (
+            <span role="status" style={{ fontSize: '12px', color: 'var(--tx2)' }}>
+              {coverageNote || 'No scored ticker headlines yet'}
+            </span>
           )}
         </div>
         <div style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
