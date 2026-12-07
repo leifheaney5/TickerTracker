@@ -217,7 +217,12 @@ export const api = {
     get<BenchmarkResponse>(`/api/portfolio/benchmark?tf=${tf}&index=${index}`),
 
   // Web Push
-  getVapidPublicKey: () => get<{ key: string | null }>('/api/push/vapid-public-key'),
+  getVapidPublicKey: async (): Promise<{ key: string | null }> => {
+    const path = '/api/push/vapid-public-key'
+    const response = await fetch(path, { credentials: 'include' })
+    if (!response.ok) throw new ApiError(response.status, null, path)
+    return response.json()
+  },
   getPushSubscriptionStatus: (endpoint: string) =>
     send<{ subscribed: boolean }>('/api/push/subscription-status', 'POST', { endpoint }),
   pushSubscribe: (endpoint: string, p256dh: string, auth: string) =>
