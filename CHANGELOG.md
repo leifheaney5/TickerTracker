@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Restored browser notification enrollment in Settings by reading the server's public push key response.
 - Kept chart timeframe controls within narrow screens and retried market data after the provider cooldown.
 
 ### Added
