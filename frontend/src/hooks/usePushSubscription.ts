@@ -31,12 +31,12 @@ export function usePushSubscription(userId?: number) {
 
     void (async () => {
       try {
-        const { data } = await api.getVapidPublicKey()
+        const { key } = await api.getVapidPublicKey()
         const registration = await navigator.serviceWorker.getRegistration()
         const subscription = await registration?.pushManager.getSubscription()
         const enrolled = subscription ? await api.getPushSubscriptionStatus(subscription.endpoint) : null
         if (current) {
-          setVapidKey(data.key)
+          setVapidKey(key)
           setSubscribed(Boolean(enrolled?.data.subscribed))
           setError(null)
         }

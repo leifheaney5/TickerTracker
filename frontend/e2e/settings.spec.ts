@@ -160,6 +160,32 @@ test.describe('Settings view — authenticated', () => {
     await mockAuthed(page)
   })
 
+  test('enrolls the browser using the public push key response', async ({ page }) => {
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/test-subscription'
+    const keys = { p256dh: 'test-p256dh', auth: 'test-auth' }
+    await page.addInitScript(({ endpoint, keys }) => {
+      Object.defineProperty(Notification, 'permission', { get: () => 'granted' })
+      Object.defineProperty(Notification, 'requestPermission', { value: async () => 'granted' })
+      Object.defineProperty(PushManager.prototype, 'subscribe', {
+        value: async () => ({ endpoint, toJSON: () => ({ endpoint, keys }) }),
+      })
+    }, { endpoint, keys })
+    await page.route('**/api/push/vapid-public-key', (route) =>
+      route.fulfill({ json: { key: 'B'.repeat(87) } }),
+    )
+    await page.route('**/api/push/subscribe', (route) =>
+      route.fulfill({ contentType: 'application/json', body: envelope({ subscribed: true }) }),
+    )
+
+    await page.goto('/settings')
+    const toggle = page.getByTestId('push-notif-toggle')
+    await expect(toggle).toHaveAccessibleName('Enable browser notifications on this device')
+    const enroll = page.waitForRequest('**/api/push/subscribe')
+    await toggle.click()
+    expect((await enroll).postDataJSON()).toEqual({ endpoint, keys })
+    await expect(toggle).toHaveAccessibleName('Turn off browser notifications on this device')
+  })
+
   test('profile card shows user email and verified status', async ({ page }) => {
     await page.goto('/settings')
     await expect(page.getByText('test@example.com')).toBeVisible()
